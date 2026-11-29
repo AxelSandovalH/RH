@@ -1,14 +1,21 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { Landing } from "@/components/landing/landing";
 import { createClient } from "@/lib/supabase/server";
 
-// Página de enrutamiento: sólo redirige, puede bloquear en servidor.
+export const metadata: Metadata = {
+  title: "Xayac · Checador de asistencia",
+  description: "Checador de asistencia con kiosko en tu sitio y app para el celular con geolocalización.",
+};
+
+// Depende de la sesión: puede bloquear en servidor.
 export const instant = false;
 
-// Envía a cada usuario a su módulo según su rol.
+// Sin sesión muestra la landing; con sesión, envía a cada usuario a su módulo según su rol.
 export default async function Home() {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
-  if (!data?.claims) redirect("/login");
+  if (!data?.claims) return <Landing />;
 
   // Un celular dado de alta como checador va directo al kiosko.
   const { data: dispositivo } = await supabase.rpc("mi_dispositivo");

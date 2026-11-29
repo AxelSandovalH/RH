@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-// Refresca la sesión de Supabase y manda a /login si no hay usuario.
+// Refresca la sesión de Supabase y manda a /login si no hay usuario (salvo en rutas públicas).
 // La autorización real (rol) se valida en servidor y con RLS.
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -23,7 +23,8 @@ export async function proxy(request: NextRequest) {
 
   const { data } = await supabase.auth.getClaims();
   const { pathname } = request.nextUrl;
-  const isPublic = pathname.startsWith("/login") || pathname.startsWith("/auth");
+  const isPublic =
+    pathname === "/" || pathname === "/api/chat" || pathname.startsWith("/login") || pathname.startsWith("/auth");
   if (!data?.claims && !isPublic) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
