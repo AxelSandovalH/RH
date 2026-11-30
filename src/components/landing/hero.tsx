@@ -5,27 +5,29 @@ import { useEffect, useRef } from "react";
 import giro from "./giro.json";
 
 // Renders de Blender en public/hero/ con la pantalla recortada (el video va detrás):
-// dos fotos en alta (penumbra y final) y la secuencia del giro en giro-grafito/00.webp…
+// dos fotos en alta (penumbra y final) y la secuencia del giro en giro-suave/000.webp…
 // Medidas de las fotos y recorte donde está el equipo en la primera (fracciones).
 const IMAGEN = { ancho: 2200, alto: 2718, x0: 0.0155, y0: 0.0052, x1: 0.945, y1: 0.9529 };
 // Por cada cuadro, la perspectiva que lleva el video a la pantalla (null: queda de espaldas).
 const PANTALLAS: (string | null)[] = giro.pantallas;
 const CUADROS = PANTALLAS.length;
 // Al volver a renderizar, cambiar el nombre de la carpeta: si no, el navegador puede mostrar cuadros viejos.
-const rutaCuadro = (i: number) => `/hero/giro-grafito/${String(i).padStart(2, "0")}.webp`;
+const rutaCuadro = (i: number) => `/hero/giro-suave/${String(i).padStart(3, "0")}.webp`;
 
 const SOLAPE_INICIAL = 0.68;     // a qué altura de las letras arranca el equipo
 const PENUMBRA_PANTALLA = { inicio: 0.62, final: 0.16 }; // cuánto se oscurece la pantalla
 const SOMBRA_FINAL = 0.4;        // parte del fundido de la base que se conserva en la vista final
 const ALTO_DISENO = 1184;        // alto del marco de referencia en escritorio
 const TRAMO_ANIMADO = 0.88;      // el resto del recorrido deja ver la vista completa
+const INERCIA = 90;              // ms que tarda el equipo en alcanzar al scroll (aprox. dos tercios)
 
 const limitar = (n: number) => Math.min(1, Math.max(0, n));
 
 /**
  * Hero con "Xayac" en grande y el checador por encima. Inicia en penumbra, con un acercamiento a la
  * parte superior del equipo; al hacer scroll la escena queda fija mientras el equipo sube, gira 360°,
- * se ilumina y se ve completo. Con "reducir movimiento" se muestra la vista final, sin video.
+ * se ilumina y se ve completo. El equipo sigue al scroll con inercia, salvo con "reducir movimiento",
+ * que lo mueve directo (muchos teléfonos lo activan solos al ahorrar batería).
  * `--titulo` es el tamaño del texto. En escritorio la escena vive en un marco de proporción fija
  * (1265×1184) centrado, para que se vea igual con cualquier tamaño de ventana.
  */
@@ -50,10 +52,12 @@ export function Hero({ children }: { children: React.ReactNode }) {
     const f0 = fotoInicial.current!, f1 = fotoFinal.current!, c = lienzo.current!;
     const pa = pantalla.current!, pl = plano.current!, v = video.current!, pe = penumbra.current!;
     const s = sombra.current!, b = pie.current!, mc = marco.current!;
-    const quieto = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const sinInercia = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const pincel = c.getContext("2d")!;
     let cuadro = 0;
     let dibujado = -1;
+    let actual: number | null = null; // avance que se está mostrando
+    let antes = 0;
     // Diferencia entre la vista inicial y la final (la que define el CSS).
     let inicio = { x: 0, y: 0, escala: 1, titulo: 0, vertical: false };
 
@@ -63,26 +67,32 @@ export function Hero({ children }: { children: React.ReactNode }) {
       if (matriz) pl.style.transform = matriz;
     }
 
-    const secuencia = quieto
-      ? []
-      : Array.from({ length: CUADROS }, (_, i) => {
-          const img = new window.Image();
-          img.decoding = "async";
-          img.fetchPriority = "low";
-          img.onload = () => alDesplazar();
-          img.src = rutaCuadro(i);
-          return img;
-        });
+    // Primero los cuadros pares (el giro completo cuanto antes) y luego los intermedios.
+    const secuencia = Array.from({ length: CUADROS }, () => new window.Image());
+    [0, 1].forEach((resto) =>
+      secuencia.forEach((img, i) => {
+        if (i % 2 !== resto) return;
+        img.decoding = "async";
+        img.fetchPriority = "low";
+        img.onload = () => alDesplazar();
+        img.src = rutaCuadro(i);
+      }),
+    );
+    const cargado = (i: number) => !!secuencia[i]?.complete && secuencia[i].naturalWidth > 0;
 
     /** Muestra la foto en alta en los extremos y la secuencia durante el giro. */
     function girar(avance: number) {
       const i = Math.round(avance * (CUADROS - 1));
       const enExtremo = i === 0 || i === CUADROS - 1;
-      const listo = !enExtremo && secuencia[i].complete && secuencia[i].naturalWidth > 0;
-      if (listo && dibujado !== i) {
+      // Si el cuadro exacto aún no llega, sirve el vecino.
+      const j = enExtremo ? undefined : [i, i - 1, i + 1].find(cargado);
+      if (j !== undefined && dibujado !== j) {
         pincel.clearRect(0, 0, c.width, c.height);
-        pincel.drawImage(secuencia[i], 0, 0, c.width, c.height);
-        dibujado = i;
+        pincel.drawImage(secuencia[j], 0, 0, c.width, c.height);
+        // Decodifica por adelantado los que siguen: evita tirones en teléfonos.
+        const paso = j >= dibujado ? 1 : -1;
+        for (let k = 1; k <= 4; k++) if (cargado(j + k * paso)) void secuencia[j + k * paso].decode().catch(() => {});
+        dibujado = j;
       }
       // Si un cuadro aún no llega, se conserva el último dibujado.
       const usarLienzo = !enExtremo && dibujado >= 0;
@@ -92,10 +102,17 @@ export function Hero({ children }: { children: React.ReactNode }) {
       ponerPantalla(usarLienzo ? dibujado : avance < 0.5 ? 0 : CUADROS - 1);
     }
 
-    function pintar() {
+    function pintar(ahora?: number) {
       cuadro = 0;
       const recorrido = p.offsetHeight - e.offsetHeight;
-      const avance = limitar((parseFloat(getComputedStyle(e).top) - p.getBoundingClientRect().top) / recorrido / TRAMO_ANIMADO);
+      const meta = limitar((parseFloat(getComputedStyle(e).top) - p.getBoundingClientRect().top) / recorrido / TRAMO_ANIMADO);
+      // Sin marca de tiempo (primera vez o cambio de tamaño) se salta directo a la meta.
+      if (actual === null || ahora === undefined || sinInercia) actual = meta;
+      else actual += (meta - actual) * (1 - Math.exp(-limitar((ahora - antes) / 64) * 64 / INERCIA));
+      if (Math.abs(meta - actual) < 0.0004) actual = meta;
+      else cuadro = requestAnimationFrame(pintar);
+      antes = ahora ?? antes;
+      const avance = actual;
       const suave = avance * avance * (3 - 2 * avance);
       const resta = 1 - suave;
       m.style.transform = `translate3d(${inicio.x * resta}px, ${inicio.y * resta}px, 0) scale(${inicio.escala ** resta})`;
@@ -127,7 +144,6 @@ export function Hero({ children }: { children: React.ReactNode }) {
       const margenY = (m.offsetHeight - altoImg) / 2;
       pa.style.transform = `translate(${margenX}px, ${margenY}px) scale(${anchoImg / IMAGEN.ancho})`;
       m.dataset.listo = "";
-      if (quieto) return ponerPantalla(CUADROS - 1);
 
       const arriba = m.offsetTop + margenY + IMAGEN.y0 * altoImg;
       const centro = m.offsetLeft + margenX + ((IMAGEN.x0 + IMAGEN.x1) / 2) * anchoImg;
@@ -151,11 +167,14 @@ export function Hero({ children }: { children: React.ReactNode }) {
       // La base se funde a negro a poca distancia del borde superior del equipo.
       const bajoElBorde = mc.offsetTop + arribaInicial;
       s.style.top = `${bajoElBorde + Math.min((e.offsetHeight - bajoElBorde) * 0.3, altoInicial * 0.12)}px`;
+      cancelAnimationFrame(cuadro);
       pintar();
     }
 
     function alDesplazar() {
-      if (!quieto) cuadro ||= requestAnimationFrame(pintar);
+      if (cuadro) return;
+      antes = performance.now();
+      cuadro = requestAnimationFrame(pintar);
     }
     const tamano = new ResizeObserver(medir);
     tamano.observe(e);
@@ -165,10 +184,8 @@ export function Hero({ children }: { children: React.ReactNode }) {
       if (entrada.isIntersecting) void v.play().catch(() => {});
       else v.pause();
     });
-    if (!quieto) {
-      vista.observe(e);
-      window.addEventListener("scroll", alDesplazar, { passive: true });
-    }
+    vista.observe(e);
+    window.addEventListener("scroll", alDesplazar, { passive: true });
     return () => {
       tamano.disconnect();
       vista.disconnect();
@@ -182,11 +199,11 @@ export function Hero({ children }: { children: React.ReactNode }) {
     <section
       ref={pista}
       aria-labelledby="hero-titulo"
-      className="relative h-[calc(max(100svh_-_4rem,36rem)_+_180svh)] motion-reduce:h-auto"
+      className="relative h-[calc(max(100svh_-_4rem,36rem)_+_180svh)]"
     >
       <div
         ref={escena}
-        className="sticky top-16 isolate h-[calc(100svh-4rem)] min-h-[36rem] overflow-hidden [container-type:size] motion-reduce:relative motion-reduce:top-0"
+        className="sticky top-16 isolate h-[calc(100svh-4rem)] min-h-[36rem] overflow-hidden [container-type:size]"
       >
         <div
           aria-hidden
@@ -227,12 +244,12 @@ export function Hero({ children }: { children: React.ReactNode }) {
                   preload="auto"
                   className="h-full w-full object-contain"
                 />
-                <div ref={penumbra} className="absolute inset-0 bg-black opacity-60 motion-reduce:opacity-15" />
+                <div ref={penumbra} className="absolute inset-0 bg-black opacity-60" />
                 {/* Reflejo del cristal */}
                 <div className="absolute inset-0 bg-[linear-gradient(115deg,transparent_30%,rgb(255_255_255/0.07)_45%,transparent_62%)]" />
               </div>
             </div>
-            <div ref={fotoInicial} className="absolute inset-0 motion-reduce:hidden">
+            <div ref={fotoInicial} className="absolute inset-0">
               <Image
                 src="/hero/checador-penumbra.webp"
                 alt="Checador Xayac visto en diagonal, con cámara, pantalla de reconocimiento facial y lector de tarjeta."
@@ -250,7 +267,7 @@ export function Hero({ children }: { children: React.ReactNode }) {
               aria-hidden
               className="absolute inset-0 h-full w-full object-contain opacity-0"
             />
-            <div ref={fotoFinal} className="absolute inset-0 opacity-0 motion-reduce:opacity-100">
+            <div ref={fotoFinal} className="absolute inset-0 opacity-0">
               <Image
                 src="/hero/checador-final-tenue.webp"
                 alt=""
@@ -264,7 +281,7 @@ export function Hero({ children }: { children: React.ReactNode }) {
         </div>
 
         {/* Funde la base del acercamiento a negro; también da contraste al texto. */}
-        <div ref={sombra} className="pointer-events-none absolute inset-x-0 top-1/2 bottom-0 bg-gradient-to-t from-[#070707] from-10% via-[#070707]/70 to-transparent motion-reduce:opacity-40" />
+        <div ref={sombra} className="pointer-events-none absolute inset-x-0 top-1/2 bottom-0 bg-gradient-to-t from-[#070707] from-10% via-[#070707]/70 to-transparent" />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/6 bg-gradient-to-t from-[#070707]/80 to-transparent" />
 
         {/* El margen derecho deja libre el botón flotante del chat. */}

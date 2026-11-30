@@ -3,6 +3,7 @@ import Link from "next/link";
 import { CalendarCheck, Check, Fingerprint, LogIn, MapPin, Plus } from "lucide-react";
 import { ChatFlotante } from "./chat-flotante";
 import { Hero } from "./hero";
+import { ScrollSuave } from "./scroll-suave";
 import { VideoDemo } from "./video-demo";
 
 const WHATSAPP = "526242370966";
@@ -97,6 +98,7 @@ function Seccion({ id, etiqueta, titulo, children }: { id: string; etiqueta: str
 export function Landing() {
   return (
     <div className="min-h-dvh bg-[#070707] font-sans text-neutral-100 [color-scheme:dark] [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-emerald-400">
+      <ScrollSuave />
       <a href="#contenido" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-white focus:p-3 focus:text-black">
         Saltar al contenido
       </a>
