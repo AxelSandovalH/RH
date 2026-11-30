@@ -23,23 +23,53 @@ const SOMBRA = { inicio: 0.4, final: 0.1 }; // fundido a negro de la base
 const TRAMO_ANIMADO = 0.88;      // el resto del recorrido deja ver la vista completa
 const INERCIA = 90;              // ms que tarda el equipo en alcanzar al scroll (aprox. dos tercios)
 // Textos laterales, en avance del giro: salen al quedar de canto (0.34), antes de apreciarse la parte trasera.
-const TEXTOS = { entra: [0.21, 0.275], sale: [0.335, 0.37] };
-const ANCHO_DE_CANTO = 0.44;     // ancho del equipo mientras se leen, frente al de la vista final
+const TEXTOS = { entra: [0.22, 0.285], sale: [0.34, 0.375] };
+// Equipo mientras se leen, en fracciones de su ancho en la vista final: cuánto ocupa y cuánto se corre
+// a la derecha. Con esto los textos quedan a los lados sin que los tape.
+const ANCHO_DE_CANTO = 0.5;
+const CORRIMIENTO_DE_CANTO = 0.04;
+// Pausa suave: alrededor de los textos hace falta más scroll para avanzar, así duran más en pantalla.
+// Entra y sale gradualmente (`borde`); `factor` es cuántas veces más scroll pide el centro del tramo.
+const PAUSA = { de: 0.3, a: 0.4, borde: 0.07, factor: 3.3 };
 
 const TEXTO_LATERAL =
   "absolute top-0 left-1/2 bg-gradient-to-b from-white from-40% to-zinc-400 bg-clip-text px-[0.06em] leading-[1.2] whitespace-nowrap text-transparent opacity-0";
 
-// Aclara un poco los renders (no la pantalla, que es el video de atrás).
-const LUZ = "brightness-[1.18]";
+// Aclarado de los renders (no de la pantalla, que es el video de atrás). El lienzo lo aplica al
+// dibujar: un filtro CSS sobre algo que cambia en cada cuadro parpadea en teléfonos.
+const BRILLO = 0.18;
+const LUZ = "brightness-[1.18]"; // el mismo, para las fotos fijas
 
 const limitar = (n: number) => Math.min(1, Math.max(0, n));
+const suavizar = (n: number) => limitar(n) ** 2 * (3 - 2 * limitar(n));
+
+// Scroll acumulado que corresponde a cada avance (400 muestras); sin pausa, el total sería 1.
+const PESOS = (() => {
+  const { de, a, borde, factor } = PAUSA;
+  const suma = [0];
+  for (let i = 1; i <= 400; i++) {
+    const x = (i - 0.5) / 400;
+    suma.push(suma[i - 1] + (1 + (factor - 1) * suavizar((x - de + borde) / borde) * (1 - suavizar((x - a) / borde))) / 400);
+  }
+  return suma;
+})();
+// Alto extra de la sección: 180svh de giro más lo que añade la pausa, para no acelerar el resto.
+const RECORRIDO = Math.round(180 * PESOS[400]);
+
+/** Avance del giro (0 a 1) para una fracción del scroll animado. */
+function avanceEn(scroll: number) {
+  const meta = scroll * PESOS[400];
+  const i = PESOS.findIndex((n) => n >= meta);
+  if (i <= 0) return i === 0 ? 0 : 1;
+  return (i - 1 + (meta - PESOS[i - 1]) / (PESOS[i] - PESOS[i - 1])) / 400;
+}
 
 /**
  * Hero con "Xayac" en grande y el checador por encima. Inicia en penumbra, con un acercamiento a la
  * parte superior del equipo; al hacer scroll la escena queda fija mientras el equipo sube, gira 360°,
  * se ilumina y se ve completo. Al acercarse a quedar de canto, "Asistencia" y "Nómina" salen desde el
- * centro hacia los costados y se recogen antes de que se vea la parte trasera (en pantallas verticales
- * los textos quedan en dos líneas, sobre la parte baja). El equipo sigue al scroll con
+ * centro, por detrás del equipo, y se recogen antes de que se vea la parte trasera (en pantallas
+ * verticales van en dos líneas sobre "Xayac"), con una pausa suave del giro. El equipo sigue al scroll con
  * inercia, salvo con "reducir movimiento", que lo mueve directo (muchos teléfonos lo activan solos al
  * ahorrar batería). `--titulo` es el tamaño del texto. En escritorio la escena vive en un marco de
  * proporción fija (1265×1184) centrado, para que se vea igual con cualquier tamaño de ventana.
@@ -66,6 +96,8 @@ export function Hero() {
     const pa = pantalla.current!, pl = plano.current!, v = video.current!, pe = penumbra.current!;
     const s = sombra.current!, la = lados.current!, mc = marco.current!;
     const sinInercia = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // En táctiles no se vuelve a las fotos ni se desenfoca el texto: ambas cosas parpadean.
+    const tactil = window.matchMedia("(pointer: coarse)").matches;
     const pincel = c.getContext("2d")!;
     let cuadro = 0;
     let dibujado = -1;
@@ -99,11 +131,17 @@ export function Hero() {
     /** Muestra la foto en alta en los extremos y la secuencia durante el giro. */
     function girar(avance: number) {
       const i = Math.round(avance * (CUADROS - 1));
-      const enExtremo = i === 0 || i === CUADROS - 1;
+      const enExtremo = !tactil && (i === 0 || i === CUADROS - 1);
       // Si el cuadro exacto aún no llega, sirve el vecino.
       const j = enExtremo ? undefined : [i, i - 1, i + 1].find(cargado);
       if (j !== undefined && dibujado !== j) {
-        pincel.clearRect(0, 0, c.width, c.height);
+        // "copy" reemplaza el cuadro de una vez: si el navegador aún no puede dibujar el nuevo,
+        // se queda el anterior en lugar de un hueco. La segunda pasada suma el brillo.
+        pincel.globalCompositeOperation = "copy";
+        pincel.globalAlpha = 1;
+        pincel.drawImage(secuencia[j], 0, 0, c.width, c.height);
+        pincel.globalCompositeOperation = "lighter";
+        pincel.globalAlpha = BRILLO;
         pincel.drawImage(secuencia[j], 0, 0, c.width, c.height);
         // Decodifica por adelantado los que siguen: evita tirones en teléfonos.
         const paso = j >= dibujado ? 1 : -1;
@@ -121,7 +159,7 @@ export function Hero() {
     function pintar(ahora?: number) {
       cuadro = 0;
       const recorrido = p.offsetHeight - e.offsetHeight;
-      const meta = limitar((parseFloat(getComputedStyle(e).top) - p.getBoundingClientRect().top) / recorrido / TRAMO_ANIMADO);
+      const meta = avanceEn(limitar((parseFloat(getComputedStyle(e).top) - p.getBoundingClientRect().top) / recorrido / TRAMO_ANIMADO));
       // Sin marca de tiempo (primera vez o cambio de tamaño) se salta directo a la meta.
       if (actual === null || ahora === undefined || sinInercia) actual = meta;
       else actual += (meta - actual) * (1 - Math.exp(-limitar((ahora - antes) / 64) * 64 / INERCIA));
@@ -143,7 +181,7 @@ export function Hero() {
       textos.forEach((x, i) => {
         x.style.transform = `translate(calc(-50% + ${afuera.x[i] * visible}px), -50%) scale(${afuera.k * (0.9 + 0.1 * visible)})`;
         x.style.opacity = String(visible);
-        x.style.filter = visible < 1 ? `blur(${(1 - visible) * 10}px)` : "";
+        x.style.filter = !tactil && visible < 1 ? `blur(${(1 - visible) * 10}px)` : "";
       });
     }
 
@@ -173,18 +211,33 @@ export function Hero() {
         escala: altoInicial / alto,
         titulo: tituloArriba - t.offsetTop,
       };
-      // Textos: en horizontal, centrados en el hueco que deja el equipo de canto.
+      // Textos. En horizontal salen por detrás del equipo hasta el centro del hueco de cada lado; en
+      // vertical no hay hueco a los lados, así que van arriba de "Xayac", en dos líneas.
       const anchoE = e.offsetWidth;
-      const hueco = (anchoE - ancho * ANCHO_DE_CANTO * inicio.escala ** 0.68) / 2;
+      const escalaCanto = inicio.escala ** 0.68;
+      const mitad = (ancho * ANCHO_DE_CANTO * escalaCanto) / 2;
+      const corrido = ancho * CORRIMIENTO_DE_CANTO * escalaCanto;
+      const huecoIzq = anchoE / 2 + corrido - mitad;
+      const huecoDer = anchoE / 2 - corrido - mitad;
       const anchos = textos.map((x) => x.offsetWidth);
-      const k = Math.min(1, (vertical ? anchoE - 32 : hueco - 40) / Math.max(...anchos));
+      const letra = parseFloat(getComputedStyle(la).fontSize);
+      // Espacio libre sobre "Xayac" en el momento en que está más arriba mientras se leen.
+      const libre = mc.offsetTop + t.offsetTop + inicio.titulo * (1 - TEXTOS.sale[1]);
+      const k = Math.min(
+        1,
+        (vertical ? anchoE - 32 : huecoDer - 32) / Math.max(...anchos),
+        vertical ? (libre - 8) / (letra * 2.3) : 1,
+      );
       afuera = {
         k,
-        x: anchos.map((w, i) => (i ? 1 : -1) * (vertical ? anchoE / 2 - 16 - (w * k) / 2 : (anchoE - hueco) / 2)),
+        x: anchos.map((w, i) =>
+          vertical
+            ? (i ? 1 : -1) * (anchoE / 2 - 16 - (w * k) / 2)
+            : i ? anchoE / 2 - huecoDer / 2 : huecoIzq / 2 - anchoE / 2,
+        ),
       };
-      la.style.top = `${vertical ? e.offsetHeight * 0.6 : mc.offsetTop + arriba + alto / 2}px`;
-      textos[1].style.top = vertical ? `${parseFloat(getComputedStyle(la).fontSize) * k * 1.1}px` : "";
-      la.style.zIndex = vertical ? "10" : "";
+      la.style.top = `${vertical ? libre - letra * k * 1.7 : mc.offsetTop + arriba + alto / 2}px`;
+      textos[1].style.top = vertical ? `${letra * k * 1.1}px` : "";
       m.style.transformOrigin = `${centro - m.offsetLeft}px ${arriba - m.offsetTop}px`;
       // La base se funde a negro a poca distancia del borde superior del equipo.
       const bajoElBorde = mc.offsetTop + arribaInicial;
@@ -222,7 +275,8 @@ export function Hero() {
     <section
       ref={pista}
       aria-labelledby="hero-titulo"
-      className="relative h-[calc(max(100svh_-_4rem,36rem)_+_180svh)]"
+      className="relative"
+      style={{ height: `calc(max(100svh - 4rem, 36rem) + ${RECORRIDO}svh)` }}
     >
       <div
         ref={escena}
@@ -232,7 +286,7 @@ export function Hero() {
           aria-hidden
           className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_50%_45%_at_50%_55%,rgb(255_31_67/0.09),transparent_70%)]"
         />
-        {/* Antes del marco en el documento: en horizontal salen por detrás del equipo. */}
+        {/* Antes del marco en el documento: salen por detrás del equipo. */}
         <p
           ref={lados}
           className={`${inter.className} pointer-events-none absolute inset-x-0 top-1/2 h-0 text-[length:clamp(3.5rem,9cqw,10rem)] tracking-[-0.045em]`}
@@ -280,7 +334,7 @@ export function Hero() {
                 <div className="absolute inset-0 bg-[linear-gradient(115deg,transparent_30%,rgb(255_255_255/0.07)_45%,transparent_62%)]" />
               </div>
             </div>
-            <div ref={fotoInicial} className={`absolute inset-0 ${LUZ}`}>
+            <div ref={fotoInicial} className={`absolute inset-0 z-[1] ${LUZ}`}>
               <Image
                 src="/hero/checador-penumbra.webp"
                 alt="Checador Xayac visto en diagonal, con cámara, pantalla de reconocimiento facial y lector de tarjeta."
@@ -296,9 +350,9 @@ export function Hero() {
               width={giro.ancho}
               height={giro.alto}
               aria-hidden
-              className={`absolute inset-0 h-full w-full object-contain opacity-0 ${LUZ}`}
+              className="absolute inset-0 z-[1] h-full w-full object-contain opacity-0"
             />
-            <div ref={fotoFinal} className={`absolute inset-0 opacity-0 ${LUZ}`}>
+            <div ref={fotoFinal} className={`absolute inset-0 z-[1] opacity-0 ${LUZ}`}>
               <Image
                 src="/hero/checador-final-tenue.webp"
                 alt=""
