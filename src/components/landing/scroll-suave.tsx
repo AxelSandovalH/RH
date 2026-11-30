@@ -42,6 +42,7 @@ export function ScrollSuave() {
 
     function alGirar(e: WheelEvent) {
       // Zoom con Ctrl y desplazamiento horizontal: sin cambios.
+      if (document.body.style.overflow === "hidden") return; // hay una ventana encima
       if (e.defaultPrevented || e.ctrlKey || e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
       if (conScrollPropio(e.target as Element)) return;
       e.preventDefault();

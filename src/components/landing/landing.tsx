@@ -1,6 +1,7 @@
 // Landing pública de Xayac, basada en axelsandoval.dev/es/checador.
 import Link from "next/link";
 import { CalendarCheck, Check, Fingerprint, LogIn, MapPin, Plus } from "lucide-react";
+import { BotonAgenda } from "./agenda";
 import { ChatFlotante } from "./chat-flotante";
 import { Hero } from "./hero";
 import { ScrollSuave } from "./scroll-suave";
@@ -8,8 +9,7 @@ import { VideoDemo } from "./video-demo";
 
 const WHATSAPP = "526242370966";
 const wa = (texto: string) => `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(texto)}`;
-// Reserva de la demo en QuickTurno.
-const DEMO = "https://www.quickturno.app/book/axel-sandoval-dev";
+const DEMO = wa("Hola, vi la página de Xayac y me gustaría una demo. Mi negocio es: ");
 
 // Videos y portadas en public/videos/ (copiados de axelsandoval.dev/es/checador).
 const video = (nombre: string) => ({ src: `/videos/${nombre}.mp4`, poster: `/videos/${nombre}-poster.jpg` });
@@ -68,11 +68,11 @@ const NAV = [
 
 function BotonDemo({ children = "Agenda una demo de 10 minutos", className = "" }: { children?: React.ReactNode; className?: string }) {
   return (
-    <a href={DEMO} target="_blank" rel="noopener noreferrer"
+    <BotonAgenda whatsapp={DEMO}
       className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-neutral-100 px-6 font-semibold text-neutral-950 transition-colors hover:bg-white ${className}`}>
       <CalendarCheck size={18} aria-hidden />
       {children}
-    </a>
+    </BotonAgenda>
   );
 }
 

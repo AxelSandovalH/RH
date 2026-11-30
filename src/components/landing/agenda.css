@@ -1,0 +1,44 @@
+/* Agenda de la demo: mismos estilos que en axelsandoval.dev/es/checador. */
+.ag { position: fixed; top: 0; left: 0; right: 0; height: 100dvh; z-index: 1000; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; background: #070707; color: #f2f2f2; color-scheme: dark; line-height: 1.6; text-align: left; outline: none; animation: agEntra 0.18s ease-out; }
+@keyframes agEntra { from { opacity: 0; } }
+.ag-top { display: flex; align-items: center; gap: 1rem; padding: 1.1rem 1.25rem; }
+.ag-bar { flex: 1; height: 3px; background: rgba(255, 255, 255, 0.12); border-radius: 2px; overflow: hidden; }
+.ag-bar span { display: block; height: 100%; background: #e8d5b7; transition: width 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
+.ag-x { width: 40px; height: 40px; border-radius: 50%; background: none; border: 1px solid rgba(255, 255, 255, 0.1); color: #8e8e8e; font-size: 1.4rem; line-height: 1; cursor: pointer; }
+.ag-x:hover { color: #f2f2f2; border-color: rgba(255, 255, 255, 0.16); }
+.ag-body { flex: 1; width: 100%; max-width: 640px; margin: 0 auto; padding: 0 1.25rem 3rem; display: flex; flex-direction: column; justify-content: center; }
+.ag-count { margin: 0 0 0.9rem; font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: #565656; }
+.ag-q { margin: 0 0 1.5rem; font-size: clamp(2rem, 6vw, 3.2rem); font-weight: 800; letter-spacing: -0.04em; line-height: 1.05; }
+.ag-days { display: flex; flex-shrink: 0; gap: 0.5rem; overflow-x: auto; padding: 0.2rem 0.25rem 0.6rem; margin: 0 -0.25rem 1rem; scrollbar-width: none; }
+.ag-days::-webkit-scrollbar { display: none; }
+.ag-chip { min-height: 44px; padding: 0.7rem 1rem; background: transparent; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 12px; color: #f2f2f2; font: inherit; font-size: 1rem; cursor: pointer; }
+.ag-chip:hover { border-color: #565656; }
+.ag-chip[aria-pressed="true"] { background: #f2f2f2; border-color: #f2f2f2; color: #0a0a0a; }
+.ag-day { display: flex; flex: 0 0 auto; flex-direction: column; align-items: center; gap: 0.1rem; min-width: 58px; text-transform: capitalize; line-height: 1.5; }
+.ag-day small { font-size: 0.7rem; opacity: 0.75; }
+.ag-day b { font-size: 1.15rem; }
+.ag-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 0.5rem; margin: 0.4rem 0 1rem; }
+.ag-slots .ag-note { grid-column: 1 / -1; }
+.ag-note { margin: 0.6rem 0 0; max-width: 34rem; color: #8e8e8e; font-size: 0.92rem; }
+.ag-fields { display: grid; gap: 1.1rem; }
+.ag-input { width: 100%; padding: 0.6rem 0; background: transparent; border: 0; border-bottom: 2px solid rgba(255, 255, 255, 0.16); border-radius: 0; color: #f2f2f2; font: inherit; font-size: clamp(1.1rem, 3.6vw, 1.4rem); outline: none; }
+.ag-input:focus { border-color: #e8d5b7; }
+.ag-input::placeholder { color: #555; }
+.ag-input:-webkit-autofill { -webkit-text-fill-color: #f2f2f2; box-shadow: 0 0 0 1000px #070707 inset; caret-color: #f2f2f2; }
+.ag-sum { display: grid; gap: 0.15rem; color: #8e8e8e; }
+.ag-sum b { color: #f2f2f2; font-size: 1.25rem; }
+.ag-sum b::first-letter { text-transform: uppercase; }
+.ag-err { margin: 0.9rem 0 0; color: #f87171; font-size: 0.95rem; }
+.ag-err a { color: inherit; text-decoration: underline; }
+.ag-actions { display: flex; align-items: center; gap: 1.25rem; margin-top: 2rem; }
+.ag-next { display: inline-flex; align-items: center; justify-content: center; padding: 0.95rem 1.9rem; background: #f2f2f2; border: 0; border-radius: 9px; color: #070707; font: inherit; font-size: 1rem; font-weight: 600; letter-spacing: -0.01em; line-height: 1.6; white-space: nowrap; text-decoration: none; cursor: pointer; transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1); }
+.ag-next:hover { background: #fff; transform: translateY(-2px); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5); }
+.ag-next:disabled { opacity: 0.4; cursor: default; pointer-events: none; }
+.ag-back { padding: 0.6rem 0.2rem; background: none; border: 0; color: #8e8e8e; font: inherit; font-size: 0.95rem; cursor: pointer; }
+.ag-back:hover { color: #f2f2f2; }
+@media (max-width: 680px) {
+  .ag-body { justify-content: flex-start; padding-top: 12vh; }
+  .ag-actions { flex-wrap: wrap; }
+  .ag-next { flex: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .ag { animation: none; } .ag-next, .ag-bar span { transition: none; } }

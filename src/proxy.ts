@@ -24,7 +24,7 @@ export async function proxy(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const { pathname } = request.nextUrl;
   const isPublic =
-    pathname === "/" || pathname === "/api/chat" || pathname.startsWith("/login") || pathname.startsWith("/auth");
+    pathname === "/" || pathname === "/api/chat" || pathname.startsWith("/api/agenda/") || pathname.startsWith("/login") || pathname.startsWith("/auth");
   if (!data?.claims && !isPublic) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
