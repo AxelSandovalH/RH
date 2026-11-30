@@ -3,6 +3,7 @@
 import { Inter } from "next/font/google";
 import { useEffect, useRef, useState } from "react";
 import "./chat-flotante.css";
+import { salpicarBoton } from "./salpicadura";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -14,6 +15,7 @@ const SUGERENCIAS = ["Quiero una demo", "¿Cómo funciona?", "¿Qué es QuickTur
 const MAX_PREGUNTAS = 8;
 const CLAVE_CHAT = "xayac-chat:v1";
 const CLAVE_GLOBO = "xayac-chat-globo";
+const MORADO_QT = "#7c3aed"; // el morado de QuickTurno (--qt en el CSS)
 
 const IconoWhatsApp = () => (
   <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden>
@@ -32,6 +34,7 @@ export function ChatFlotante({ whatsapp }: { whatsapp: string }) {
   const [enPie, setEnPie] = useState(false);
   const lista = useRef<HTMLDivElement>(null);
   const entrada = useRef<HTMLInputElement>(null);
+  const boton = useRef<HTMLButtonElement>(null);
   const preguntas = mensajes.filter((m) => m.role === "user").length;
   const agotado = preguntas >= MAX_PREGUNTAS;
 
@@ -191,18 +194,23 @@ export function ChatFlotante({ whatsapp }: { whatsapp: string }) {
       {!abierto && globo && (
         <div className="waf-bubble" role="status">
           <button type="button" className="waf-x" onClick={quitarGlobo} aria-label="Cerrar">×</button>
-          <button type="button" className="waf-bubble-btn" onClick={() => { quitarGlobo(); setAbierto(true); }}>
+          <button
+            type="button"
+            className="waf-bubble-btn"
+            onClick={() => { salpicarBoton(boton.current!, MORADO_QT); quitarGlobo(); setAbierto(true); }}
+          >
             ¿Tienes dudas? Pregúntale al asistente
           </button>
         </div>
       )}
 
       <button
+        ref={boton}
         type="button"
         className={`${abierto ? "" : "waf-destello "}relative grid size-[58px] cursor-pointer place-items-center rounded-full border border-white/15 bg-zinc-900/80 text-white shadow-lg shadow-black/50 backdrop-blur-md transition-colors hover:border-white/40`}
         aria-label={abierto ? "Cerrar chat" : "Abrir chat"}
         aria-expanded={abierto}
-        onClick={() => { quitarGlobo(); setAbierto(!abierto); }}
+        onClick={(e) => { salpicarBoton(e.currentTarget, MORADO_QT); quitarGlobo(); setAbierto(!abierto); }}
       >
         {abierto ? (
           <span className="waf-close" aria-hidden>×</span>

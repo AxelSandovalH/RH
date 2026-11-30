@@ -123,22 +123,24 @@ export function Landing() {
       </header>
 
       <main id="contenido">
-        <Hero />
+        <Hero>
+          <div className="mx-auto max-w-6xl px-4">
+            <section className="flex flex-col items-center py-16 text-center md:py-24">
+              <p className="max-w-2xl text-xl leading-relaxed text-pretty text-neutral-300 md:text-2xl">
+                Xayac es un checador con kiosko en tu sitio y app para el celular con geolocalización. Ya funciona en una
+                empresa de servicios náuticos en Los Cabos, con 2 unidades.
+              </p>
+              <VideoDemo
+                {...video("checador-kiosko")}
+                descripcion="El kiosko en reposo: la hora y el aviso para acercar la tarjeta."
+                proporcion="aspect-square"
+                className="mt-12 w-full max-w-lg"
+              />
+            </section>
+          </div>
+        </Hero>
 
         <div className="mx-auto max-w-6xl px-4">
-          <section className="flex flex-col items-center py-16 text-center md:py-24">
-            <p className="max-w-2xl text-xl leading-relaxed text-pretty text-neutral-300 md:text-2xl">
-              Xayac es un checador con kiosko en tu sitio y app para el celular con geolocalización. Ya funciona en una
-              empresa de servicios náuticos en Los Cabos, con 2 unidades.
-            </p>
-            <VideoDemo
-              {...video("checador-kiosko")}
-              descripcion="El kiosko en reposo: la hora y el aviso para acercar la tarjeta."
-              proporcion="aspect-square"
-              className="mt-12 w-full max-w-lg"
-            />
-          </section>
-
           <Seccion id="por-que-ahora" etiqueta="Por qué ahora" titulo="La ley ya pide registrar la jornada de forma electrónica.">
             <ol className="grid gap-4 md:grid-cols-2">
               {[
