@@ -136,7 +136,7 @@ export function Landing() {
         </Hero>
 
         <div className="mx-auto max-w-6xl px-4">
-          <section className="flex flex-col items-center border-t border-white/10 py-16 text-center md:py-24">
+          <section className="flex flex-col items-center py-16 text-center md:py-24">
             <p className="max-w-2xl text-xl leading-relaxed text-pretty text-neutral-300 md:text-2xl">
               Xayac es un checador con kiosko en tu sitio y app para el celular con geolocalización. Ya funciona en una
               empresa de servicios náuticos en Los Cabos, con 2 unidades.

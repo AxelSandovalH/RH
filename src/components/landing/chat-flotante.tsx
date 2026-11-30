@@ -199,7 +199,7 @@ export function ChatFlotante({ whatsapp }: { whatsapp: string }) {
 
       <button
         type="button"
-        className="grid size-[58px] cursor-pointer place-items-center rounded-full border border-white/15 bg-zinc-900/80 text-white shadow-lg shadow-black/50 backdrop-blur-md transition-colors hover:border-white/40"
+        className={`${abierto ? "" : "waf-destello "}relative grid size-[58px] cursor-pointer place-items-center rounded-full border border-white/15 bg-zinc-900/80 text-white shadow-lg shadow-black/50 backdrop-blur-md transition-colors hover:border-white/40`}
         aria-label={abierto ? "Cerrar chat" : "Abrir chat"}
         aria-expanded={abierto}
         onClick={() => { quitarGlobo(); setAbierto(!abierto); }}
