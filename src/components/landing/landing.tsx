@@ -8,7 +8,8 @@ import { VideoDemo } from "./video-demo";
 
 const WHATSAPP = "526242370966";
 const wa = (texto: string) => `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(texto)}`;
-const DEMO = wa("Hola, vi la página de Xayac y me gustaría una demo. Mi negocio es: ");
+// Reserva de la demo en QuickTurno.
+const DEMO = "https://www.quickturno.app/book/axel-sandoval-dev";
 
 // Videos y portadas en public/videos/ (copiados de axelsandoval.dev/es/checador).
 const video = (nombre: string) => ({ src: `/videos/${nombre}.mp4`, poster: `/videos/${nombre}-poster.jpg` });
@@ -122,20 +123,7 @@ export function Landing() {
       </header>
 
       <main id="contenido">
-        <Hero>
-          <div>
-            <p className="font-mono text-xs tracking-[0.2em] text-zinc-500 uppercase">Checador de asistencia</p>
-            <div aria-hidden className="my-3 h-px w-6 bg-white/20" />
-            <p className="max-w-xs text-2xl font-medium tracking-tight text-balance md:text-3xl">
-              Asistencia sin hojas ni mensajes.
-            </p>
-          </div>
-          <ul aria-label="Especificaciones del equipo" className="border-l border-white/15 pl-4 font-mono text-xs leading-6 tracking-wider text-zinc-400">
-            <li className="text-zinc-200">SYS.01 // TERMINAL BIOMÉTRICA</li>
-            <li>RFID + VISIÓN ARTIFICIAL</li>
-            <li className="whitespace-pre">{"SYNC EN TIEMPO REAL  •  < 120MS"}</li>
-          </ul>
-        </Hero>
+        <Hero />
 
         <div className="mx-auto max-w-6xl px-4">
           <section className="flex flex-col items-center py-16 text-center md:py-24">

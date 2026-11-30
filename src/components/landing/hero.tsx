@@ -1,8 +1,11 @@
 "use client";
 
+import { Inter } from "next/font/google";
 import Image from "next/image";
 import { useEffect, useRef } from "react";
 import giro from "./giro.json";
+
+const inter = Inter({ subsets: ["latin"], weight: "800" });
 
 // Renders de Blender en public/hero/ con la pantalla recortada (el video va detrás):
 // dos fotos en alta (penumbra y final) y la secuencia del giro en giro-suave/000.webp…
@@ -16,22 +19,32 @@ const rutaCuadro = (i: number) => `/hero/giro-suave/${String(i).padStart(3, "0")
 
 const SOLAPE_INICIAL = 0.68;     // a qué altura de las letras arranca el equipo
 const PENUMBRA_PANTALLA = { inicio: 0.62, final: 0.16 }; // cuánto se oscurece la pantalla
-const SOMBRA_FINAL = 0.4;        // parte del fundido de la base que se conserva en la vista final
-const ALTO_DISENO = 1184;        // alto del marco de referencia en escritorio
+const SOMBRA = { inicio: 0.4, final: 0.1 }; // fundido a negro de la base
 const TRAMO_ANIMADO = 0.88;      // el resto del recorrido deja ver la vista completa
 const INERCIA = 90;              // ms que tarda el equipo en alcanzar al scroll (aprox. dos tercios)
+// Textos laterales, en avance del giro: salen al quedar de canto (0.34), antes de apreciarse la parte trasera.
+const TEXTOS = { entra: [0.21, 0.275], sale: [0.335, 0.37] };
+const ANCHO_DE_CANTO = 0.44;     // ancho del equipo mientras se leen, frente al de la vista final
+
+const TEXTO_LATERAL =
+  "absolute top-0 left-1/2 bg-gradient-to-b from-white from-40% to-zinc-400 bg-clip-text px-[0.06em] leading-[1.2] whitespace-nowrap text-transparent opacity-0";
+
+// Aclara un poco los renders (no la pantalla, que es el video de atrás).
+const LUZ = "brightness-[1.18]";
 
 const limitar = (n: number) => Math.min(1, Math.max(0, n));
 
 /**
  * Hero con "Xayac" en grande y el checador por encima. Inicia en penumbra, con un acercamiento a la
  * parte superior del equipo; al hacer scroll la escena queda fija mientras el equipo sube, gira 360°,
- * se ilumina y se ve completo. El equipo sigue al scroll con inercia, salvo con "reducir movimiento",
- * que lo mueve directo (muchos teléfonos lo activan solos al ahorrar batería).
- * `--titulo` es el tamaño del texto. En escritorio la escena vive en un marco de proporción fija
- * (1265×1184) centrado, para que se vea igual con cualquier tamaño de ventana.
+ * se ilumina y se ve completo. Al acercarse a quedar de canto, "Asistencia" y "Nómina" salen desde el
+ * centro hacia los costados y se recogen antes de que se vea la parte trasera (en pantallas verticales
+ * los textos quedan en dos líneas, sobre la parte baja). El equipo sigue al scroll con
+ * inercia, salvo con "reducir movimiento", que lo mueve directo (muchos teléfonos lo activan solos al
+ * ahorrar batería). `--titulo` es el tamaño del texto. En escritorio la escena vive en un marco de
+ * proporción fija (1265×1184) centrado, para que se vea igual con cualquier tamaño de ventana.
  */
-export function Hero({ children }: { children: React.ReactNode }) {
+export function Hero() {
   const pista = useRef<HTMLElement>(null);
   const escena = useRef<HTMLDivElement>(null);
   const marco = useRef<HTMLDivElement>(null);
@@ -45,13 +58,13 @@ export function Hero({ children }: { children: React.ReactNode }) {
   const video = useRef<HTMLVideoElement>(null);
   const penumbra = useRef<HTMLDivElement>(null);
   const sombra = useRef<HTMLDivElement>(null);
-  const pie = useRef<HTMLDivElement>(null);
+  const lados = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
     const p = pista.current!, e = escena.current!, t = titulo.current!, m = modelo.current!;
     const f0 = fotoInicial.current!, f1 = fotoFinal.current!, c = lienzo.current!;
     const pa = pantalla.current!, pl = plano.current!, v = video.current!, pe = penumbra.current!;
-    const s = sombra.current!, b = pie.current!, mc = marco.current!;
+    const s = sombra.current!, la = lados.current!, mc = marco.current!;
     const sinInercia = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const pincel = c.getContext("2d")!;
     let cuadro = 0;
@@ -59,7 +72,10 @@ export function Hero({ children }: { children: React.ReactNode }) {
     let actual: number | null = null; // avance que se está mostrando
     let antes = 0;
     // Diferencia entre la vista inicial y la final (la que define el CSS).
-    let inicio = { x: 0, y: 0, escala: 1, titulo: 0, vertical: false };
+    let inicio = { x: 0, y: 0, escala: 1, titulo: 0 };
+    const textos = [...la.children] as HTMLElement[];
+    // Posición de cada texto cuando está afuera, y su tamaño.
+    let afuera = { x: [0, 0], k: 1 };
 
     function ponerPantalla(i: number) {
       const matriz = PANTALLAS[i];
@@ -120,23 +136,18 @@ export function Hero({ children }: { children: React.ReactNode }) {
       girar(suave);
       const { inicio: oscura, final: tenue } = PENUMBRA_PANTALLA;
       pe.style.opacity = String(tenue + (oscura - tenue) * resta);
-      s.style.opacity = String(SOMBRA_FINAL + (1 - SOMBRA_FINAL) * resta);
-      // En pantallas verticales el texto taparía el acercamiento: aparece al avanzar.
-      const textoVisible = inicio.vertical ? limitar((suave - 0.55) / 0.35) : 1;
-      b.style.opacity = String(textoVisible);
-      b.style.visibility = textoVisible ? "visible" : "hidden";
+      s.style.opacity = String(SOMBRA.final + (SOMBRA.inicio - SOMBRA.final) * resta);
+      const { entra, sale } = TEXTOS;
+      const dentro = 1 - (1 - limitar((suave - entra[0]) / (entra[1] - entra[0]))) ** 3;
+      const visible = dentro * (1 - limitar((suave - sale[0]) / (sale[1] - sale[0])) ** 2);
+      textos.forEach((x, i) => {
+        x.style.transform = `translate(calc(-50% + ${afuera.x[i] * visible}px), -50%) scale(${afuera.k * (0.9 + 0.1 * visible)})`;
+        x.style.opacity = String(visible);
+        x.style.filter = visible < 1 ? `blur(${(1 - visible) * 10}px)` : "";
+      });
     }
 
     function medir() {
-      // En escritorio el texto y los botones escalan con el marco (sin llegar a ser ilegibles).
-      if (window.matchMedia("(min-width: 1024px)").matches) {
-        const z = Math.min(1.15, Math.max(0.78, mc.offsetHeight / ALTO_DISENO));
-        b.style.zoom = String(z);
-        b.style.width = `${Math.min(e.offsetWidth, Math.max(mc.offsetWidth, 832 * z)) / z}px`;
-      } else {
-        b.style.zoom = "";
-        b.style.width = "";
-      }
       // offset* ignora las transformaciones: siempre da la posición final.
       const altoImg = Math.min(m.offsetHeight, (m.offsetWidth * IMAGEN.alto) / IMAGEN.ancho);
       const anchoImg = (altoImg * IMAGEN.ancho) / IMAGEN.alto;
@@ -161,8 +172,19 @@ export function Hero({ children }: { children: React.ReactNode }) {
         y: arribaInicial - arriba,
         escala: altoInicial / alto,
         titulo: tituloArriba - t.offsetTop,
-        vertical,
       };
+      // Textos: en horizontal, centrados en el hueco que deja el equipo de canto.
+      const anchoE = e.offsetWidth;
+      const hueco = (anchoE - ancho * ANCHO_DE_CANTO * inicio.escala ** 0.68) / 2;
+      const anchos = textos.map((x) => x.offsetWidth);
+      const k = Math.min(1, (vertical ? anchoE - 32 : hueco - 40) / Math.max(...anchos));
+      afuera = {
+        k,
+        x: anchos.map((w, i) => (i ? 1 : -1) * (vertical ? anchoE / 2 - 16 - (w * k) / 2 : (anchoE - hueco) / 2)),
+      };
+      la.style.top = `${vertical ? e.offsetHeight * 0.6 : mc.offsetTop + arriba + alto / 2}px`;
+      textos[1].style.top = vertical ? `${parseFloat(getComputedStyle(la).fontSize) * k * 1.1}px` : "";
+      la.style.zIndex = vertical ? "10" : "";
       m.style.transformOrigin = `${centro - m.offsetLeft}px ${arriba - m.offsetTop}px`;
       // La base se funde a negro a poca distancia del borde superior del equipo.
       const bajoElBorde = mc.offsetTop + arribaInicial;
@@ -179,6 +201,7 @@ export function Hero({ children }: { children: React.ReactNode }) {
     const tamano = new ResizeObserver(medir);
     tamano.observe(e);
     tamano.observe(mc);
+    textos.forEach((x) => tamano.observe(x)); // cambian de ancho al cargar la fuente
     // El video sólo corre mientras el hero está a la vista.
     const vista = new IntersectionObserver(([entrada]) => {
       if (entrada.isIntersecting) void v.play().catch(() => {});
@@ -209,6 +232,14 @@ export function Hero({ children }: { children: React.ReactNode }) {
           aria-hidden
           className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_50%_45%_at_50%_55%,rgb(255_31_67/0.09),transparent_70%)]"
         />
+        {/* Antes del marco en el documento: en horizontal salen por detrás del equipo. */}
+        <p
+          ref={lados}
+          className={`${inter.className} pointer-events-none absolute inset-x-0 top-1/2 h-0 text-[length:clamp(3.5rem,9cqw,10rem)] tracking-[-0.045em]`}
+        >
+          <span className={TEXTO_LATERAL}>Asistencia</span> <span className={TEXTO_LATERAL}>Nómina</span>
+        </p>
+
         <div
           ref={marco}
           className="absolute inset-0 [container-type:size] [--titulo:min(25vw,20rem)] md:[--titulo:min(22vw,36svh,22rem)] lg:m-auto lg:h-[min(100cqh,calc(100cqw*1184/1265))] lg:w-[min(100cqw,calc(100cqh*1265/1184))] lg:[--titulo:22cqw]"
@@ -249,7 +280,7 @@ export function Hero({ children }: { children: React.ReactNode }) {
                 <div className="absolute inset-0 bg-[linear-gradient(115deg,transparent_30%,rgb(255_255_255/0.07)_45%,transparent_62%)]" />
               </div>
             </div>
-            <div ref={fotoInicial} className="absolute inset-0">
+            <div ref={fotoInicial} className={`absolute inset-0 ${LUZ}`}>
               <Image
                 src="/hero/checador-penumbra.webp"
                 alt="Checador Xayac visto en diagonal, con cámara, pantalla de reconocimiento facial y lector de tarjeta."
@@ -265,9 +296,9 @@ export function Hero({ children }: { children: React.ReactNode }) {
               width={giro.ancho}
               height={giro.alto}
               aria-hidden
-              className="absolute inset-0 h-full w-full object-contain opacity-0"
+              className={`absolute inset-0 h-full w-full object-contain opacity-0 ${LUZ}`}
             />
-            <div ref={fotoFinal} className="absolute inset-0 opacity-0">
+            <div ref={fotoFinal} className={`absolute inset-0 opacity-0 ${LUZ}`}>
               <Image
                 src="/hero/checador-final-tenue.webp"
                 alt=""
@@ -280,14 +311,9 @@ export function Hero({ children }: { children: React.ReactNode }) {
           </div>
         </div>
 
-        {/* Funde la base del acercamiento a negro; también da contraste al texto. */}
+        {/* Funde la base del acercamiento a negro. */}
         <div ref={sombra} className="pointer-events-none absolute inset-x-0 top-1/2 bottom-0 bg-gradient-to-t from-[#070707] from-10% via-[#070707]/70 to-transparent" />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/6 bg-gradient-to-t from-[#070707]/80 to-transparent" />
-
-        {/* El margen derecho deja libre el botón flotante del chat. */}
-        <div ref={pie} className="absolute inset-x-0 bottom-0 mx-auto flex flex-col items-start gap-4 px-4 pb-12 md:pr-28 md:pb-16 md:pl-10 lg:flex-row lg:items-end lg:justify-between">
-          {children}
-        </div>
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/6 bg-gradient-to-t from-[#070707]/35 to-transparent" />
       </div>
     </section>
   );
