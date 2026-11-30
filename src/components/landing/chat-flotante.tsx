@@ -1,45 +1,46 @@
 "use client";
 
+import { Inter } from "next/font/google";
 import { useEffect, useRef, useState } from "react";
-import { MessageCircle, Send, X } from "lucide-react";
+import "./chat-flotante.css";
+
+const inter = Inter({ subsets: ["latin"] });
 
 type Mensaje = { role: "assistant" | "user"; content: string };
 
-const SALUDO = "Hola, soy el asistente de Xayac. ¿Qué necesita tu negocio?";
-const SUGERENCIAS = ["Quiero una demo", "¿Cómo funciona el checador?", "¿Cuánto cuesta?"];
+const SALUDO =
+  "Hola, soy el asistente de Xayac. Funciono con QuickTurno. Puedo contarte cómo funciona el checador y ayudarte a agendar una demo. ¿Qué necesita tu negocio?";
+const SUGERENCIAS = ["Quiero una demo", "¿Cómo funciona?", "¿Qué es QuickTurno?"];
 const MAX_PREGUNTAS = 8;
+const CLAVE_CHAT = "xayac-chat:v1";
+const CLAVE_GLOBO = "xayac-chat-globo";
 
-/**
- * Chat flotante. Con el bot de QuickTurno configurado conversa dentro de la página
- * (vía /api/chat); sin configurar, o si falla, ofrece seguir por WhatsApp.
- */
-export function ChatFlotante({ botActivo, whatsapp }: { botActivo: boolean; whatsapp: string }) {
+const IconoWhatsApp = () => (
+  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+    <path d="M12.04 2a9.9 9.9 0 0 0-8.5 14.9L2 22l5.25-1.5A9.9 9.9 0 1 0 12.04 2zm5.8 14.05c-.25.7-1.45 1.33-2 1.4-.52.08-1.17.1-1.9-.12-.44-.14-1-.33-1.73-.64-3.04-1.3-5-4.37-5.15-4.57-.15-.2-1.23-1.63-1.23-3.1s.78-2.2 1.05-2.5c.28-.3.6-.37.8-.37h.58c.18 0 .43-.07.67.52.25.6.85 2.07.92 2.22.08.15.13.33.03.52-.1.2-.15.32-.3.5-.15.17-.32.38-.45.5-.15.15-.3.3-.13.6.18.3.77 1.27 1.65 2.05 1.13 1 2.08 1.3 2.38 1.45.3.15.47.12.65-.07.17-.2.75-.87.95-1.17.2-.3.4-.25.67-.15.28.1 1.75.83 2.05.98.3.15.5.22.57.35.08.12.08.72-.17 1.4z" />
+  </svg>
+);
+
+/** Chat flotante con el asistente (vía /api/chat) y salida a WhatsApp. */
+export function ChatFlotante({ whatsapp }: { whatsapp: string }) {
   const [abierto, setAbierto] = useState(false);
   const [mensajes, setMensajes] = useState<Mensaje[]>([{ role: "assistant", content: SALUDO }]);
   const [texto, setTexto] = useState("");
   const [enviando, setEnviando] = useState(false);
-  const [error, setError] = useState("");
+  const [nota, setNota] = useState("");
+  const [globo, setGlobo] = useState(false);
+  const [enPie, setEnPie] = useState(false);
   const lista = useRef<HTMLDivElement>(null);
-  const boton = useRef<HTMLButtonElement>(null);
   const entrada = useRef<HTMLInputElement>(null);
   const preguntas = mensajes.filter((m) => m.role === "user").length;
   const agotado = preguntas >= MAX_PREGUNTAS;
 
-  useEffect(() => {
-    if (!abierto) return;
-    entrada.current?.focus();
-    const cerrarConEsc = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      setAbierto(false);
-      boton.current?.focus();
-    };
-    document.addEventListener("keydown", cerrarConEsc);
-    return () => document.removeEventListener("keydown", cerrarConEsc);
-  }, [abierto]);
-
-  useEffect(() => {
-    lista.current?.scrollTo({ top: lista.current.scrollHeight });
-  }, [mensajes, enviando, abierto]);
+  function quitarGlobo() {
+    setGlobo(false);
+    try {
+      sessionStorage.setItem(CLAVE_GLOBO, "1");
+    } catch {}
+  }
 
   async function enviar(contenido: string) {
     const pregunta = contenido.trim();
@@ -47,117 +48,168 @@ export function ChatFlotante({ botActivo, whatsapp }: { botActivo: boolean; what
     const historial: Mensaje[] = [...mensajes, { role: "user", content: pregunta }];
     setMensajes(historial);
     setTexto("");
-    setError("");
     setEnviando(true);
+    setNota("");
     try {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ messages: historial.slice(1) }),
       });
+      if (res.status === 429) return setNota("El asistente llegó a su límite por hoy. Escríbenos por WhatsApp.");
       if (!res.ok) throw new Error(String(res.status));
       const { reply } = (await res.json()) as { reply: string };
       setMensajes([...historial, { role: "assistant", content: reply }]);
     } catch {
-      // Se quita la pregunta fallida para poder reintentarla sin duplicarla.
-      setMensajes(mensajes);
-      setTexto(pregunta);
-      setError("No pude responder. Intenta de nuevo o continúa por WhatsApp.");
+      setNota("No pude responder ahora. Escríbenos por WhatsApp.");
     } finally {
       setEnviando(false);
     }
   }
 
+  // La conversación se conserva mientras dure la pestaña.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      try {
+        const guardado = JSON.parse(sessionStorage.getItem(CLAVE_CHAT) ?? "null");
+        if (Array.isArray(guardado) && guardado.length > 1) setMensajes(guardado);
+      } catch {}
+    }, 0);
+    return () => clearTimeout(t);
+  }, []);
+  useEffect(() => {
+    if (mensajes.length > 1) {
+      try {
+        sessionStorage.setItem(CLAVE_CHAT, JSON.stringify(mensajes));
+      } catch {}
+    }
+  }, [mensajes]);
+
+  // Globo de invitación a los 6 segundos, una vez por sesión.
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem(CLAVE_GLOBO) === "1") return;
+    } catch {}
+    const t = setTimeout(() => setGlobo(true), 6000);
+    return () => clearTimeout(t);
+  }, []);
+
+  // El botón se aparta cuando se ve el pie de página.
+  useEffect(() => {
+    const pie = document.querySelector("footer");
+    if (!pie) return;
+    const observador = new IntersectionObserver(([e]) => setEnPie(e.isIntersecting), { threshold: 0.05 });
+    observador.observe(pie);
+    return () => observador.disconnect();
+  }, []);
+
+  useEffect(() => {
+    lista.current?.scrollTo({ top: lista.current.scrollHeight });
+  }, [mensajes, enviando, abierto]);
+
+  useEffect(() => {
+    if (!abierto) return;
+    const cerrar = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setAbierto(false);
+    };
+    document.addEventListener("keydown", cerrar);
+    return () => document.removeEventListener("keydown", cerrar);
+  }, [abierto]);
+
   return (
-    <div className="fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 flex flex-col items-end gap-3">
+    <div className={`${inter.className} waf${!abierto && enPie ? " waf-hide" : ""}`}>
       {abierto && (
-        <div
-          id="chat-xayac"
-          role="dialog"
-          aria-label="Chat con el asistente de Xayac"
-          className="flex max-h-[min(32rem,calc(100dvh-7rem))] w-[min(22rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-white/15 bg-neutral-900 text-neutral-100 shadow-2xl"
-        >
-          <div className="flex items-center justify-between border-b border-white/10 py-2 pr-2 pl-4">
+        <div className="sc sc-qt" role="dialog" aria-label="Asistente de Xayac">
+          <div className="qtc-head sc-head">
+            <span className="qtc-av sc-av" aria-hidden>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/chat/qt-logo.svg" alt="" width={18} height={22} />
+            </span>
             <div>
-              <p className="text-sm font-semibold">Asistente de Xayac</p>
-              <p className="text-xs text-neutral-400">Con tecnología de QuickTurno</p>
+              <strong>Asistente de Xayac</strong>
+              <small>
+                Con tecnología de{" "}
+                <a href="https://www.quickturno.app" target="_blank" rel="noopener noreferrer">QuickTurno</a>
+              </small>
             </div>
-            <button
-              type="button"
-              onClick={() => { setAbierto(false); boton.current?.focus(); }}
-              aria-label="Cerrar chat"
-              className="grid size-11 cursor-pointer place-items-center rounded-lg text-neutral-400 hover:text-white"
-            >
-              <X size={18} aria-hidden />
-            </button>
+            <button type="button" className="sc-x" onClick={() => setAbierto(false)} aria-label="Cerrar chat">×</button>
           </div>
 
-          <div ref={lista} aria-live="polite" className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4 text-sm">
+          <div className="qtc-body sc-body" ref={lista} aria-live="polite">
             {mensajes.map((m, i) => (
-              <p
-                key={i}
-                className={`max-w-[85%] rounded-2xl px-3 py-2 whitespace-pre-wrap [overflow-wrap:anywhere] ${
-                  m.role === "user" ? "self-end bg-emerald-700 text-white" : "self-start bg-white/10"
-                }`}
-              >
-                {m.content}
-              </p>
+              <div key={i} className={`qtc-m qtc-${m.role}`}>{m.content}</div>
             ))}
-            {enviando && <p className="self-start text-neutral-400">Escribiendo…</p>}
-            {botActivo && preguntas === 0 && (
-              <div className="mt-1 flex flex-wrap gap-2">
-                {SUGERENCIAS.map((s) => (
-                  <button key={s} type="button" onClick={() => enviar(s)}
-                    className="min-h-11 cursor-pointer rounded-full border border-white/20 px-3 hover:bg-white/10">
-                    {s}
-                  </button>
-                ))}
+            {enviando && (
+              <div className="qtc-m qtc-assistant qtc-typing" aria-label="Escribiendo">
+                <i /><i /><i />
               </div>
             )}
-            {agotado && <p className="text-neutral-400">Sigamos la conversación por WhatsApp.</p>}
-            {error && <p role="alert" className="text-red-400">{error}</p>}
           </div>
 
-          {botActivo && (
-            <form onSubmit={(e) => { e.preventDefault(); void enviar(texto); }} className="flex gap-2 border-t border-white/10 p-3">
+          {mensajes.length === 1 && (
+            <div className="qtc-chips">
+              {SUGERENCIAS.map((s) => (
+                <button key={s} type="button" onClick={() => enviar(s)}>{s}</button>
+              ))}
+            </div>
+          )}
+          {(nota || agotado) && (
+            <p className="qtc-note" role="status">
+              {nota || "Hasta aquí llega el asistente. Sigue la conversación por WhatsApp."}
+            </p>
+          )}
+          {!agotado && (
+            <form className="qtc-form" onSubmit={(e) => { e.preventDefault(); void enviar(texto); }}>
               <input
                 ref={entrada}
                 value={texto}
                 onChange={(e) => setTexto(e.target.value)}
+                placeholder="Escribe tu mensaje..."
+                aria-label="Escribe tu mensaje..."
                 maxLength={400}
-                disabled={agotado}
-                aria-label="Escribe tu mensaje"
-                placeholder="Escribe tu mensaje…"
+                disabled={enviando}
                 autoComplete="off"
-                className="h-11 min-w-0 flex-1 rounded-lg border border-white/20 bg-black/40 px-3 text-base disabled:opacity-50"
               />
-              <button type="submit" disabled={!texto.trim() || enviando || agotado} aria-label="Enviar"
-                className="grid size-11 cursor-pointer place-items-center rounded-lg bg-emerald-700 text-white disabled:cursor-default disabled:opacity-40">
-                <Send size={18} aria-hidden />
-              </button>
+              <button type="submit" disabled={enviando || !texto.trim()}>Enviar</button>
             </form>
           )}
 
-          <div className="border-t border-white/10 p-3">
-            <a href={whatsapp} target="_blank" rel="noopener noreferrer"
-              className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#25d366] px-4 text-sm font-semibold text-neutral-950">
-              <MessageCircle size={18} aria-hidden />
-              {botActivo ? "Continuar en WhatsApp" : "Chatear en WhatsApp"}
+          <div className="sc-foot">
+            <a className="sc-wa" href={whatsapp} target="_blank" rel="noopener noreferrer">
+              <IconoWhatsApp />
+              Continuar en WhatsApp
             </a>
+            {!agotado && preguntas > 0 && (
+              <small>
+                {MAX_PREGUNTAS - preguntas} {MAX_PREGUNTAS - preguntas === 1 ? "mensaje restante" : "mensajes restantes"}
+              </small>
+            )}
           </div>
         </div>
       )}
 
+      {!abierto && globo && (
+        <div className="waf-bubble" role="status">
+          <button type="button" className="waf-x" onClick={quitarGlobo} aria-label="Cerrar">×</button>
+          <button type="button" className="waf-bubble-btn" onClick={() => { quitarGlobo(); setAbierto(true); }}>
+            ¿Tienes dudas? Pregúntale al asistente
+          </button>
+        </div>
+      )}
+
       <button
-        ref={boton}
         type="button"
-        onClick={() => setAbierto((a) => !a)}
+        className="grid size-[58px] cursor-pointer place-items-center rounded-full border border-white/15 bg-zinc-900/80 text-white shadow-lg shadow-black/50 backdrop-blur-md transition-colors hover:border-white/40"
         aria-label={abierto ? "Cerrar chat" : "Abrir chat"}
         aria-expanded={abierto}
-        aria-controls="chat-xayac"
-        className="grid size-14 cursor-pointer place-items-center rounded-full bg-[#25d366] text-neutral-950 shadow-lg shadow-black/50 transition-transform motion-safe:hover:scale-105"
+        onClick={() => { quitarGlobo(); setAbierto(!abierto); }}
       >
-        {abierto ? <X size={26} aria-hidden /> : <MessageCircle size={28} aria-hidden />}
+        {abierto ? (
+          <span className="waf-close" aria-hidden>×</span>
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src="/chat/qt-logo.svg" alt="" width={22} height={27} className="opacity-90" />
+        )}
       </button>
     </div>
   );

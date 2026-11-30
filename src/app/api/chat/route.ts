@@ -1,48 +1,74 @@
-// Puente entre el chat de la landing y el bot de QuickTurno. La URL vive sólo en el servidor.
-// Contrato: se envía { bot, messages } y se espera { reply }.
+// Asistente del chat de la landing: Claude, con la clave sólo en el servidor (ANTHROPIC_API_KEY).
+import Anthropic from "@anthropic-ai/sdk";
+import { INSTRUCCIONES } from "./instrucciones";
 
-type Mensaje = { role: "assistant" | "user"; content: string };
+const MAX_PREGUNTAS = 8;
+const MAX_LARGO_USUARIO = 400;
+const MAX_LARGO_ASISTENTE = 4000;
+// Freno contra abuso por IP. Vive en memoria: es por instancia del servidor y se reinicia con ella.
+const LIMITE_POR_HORA = 30;
+const consumo = new Map<string, { desde: number; total: number }>();
 
-const MAX_MENSAJES = 16;
-const MAX_LARGO = 2000;
+function excedeLimite(ip: string) {
+  const ahora = Date.now();
+  if (consumo.size > 5000) consumo.clear();
+  const c = consumo.get(ip);
+  if (!c || ahora - c.desde > 3_600_000) {
+    consumo.set(ip, { desde: ahora, total: 1 });
+    return false;
+  }
+  return ++c.total > LIMITE_POR_HORA;
+}
 
-function esMensaje(m: unknown): m is Mensaje {
-  const x = m as Mensaje | null;
-  return (
-    !!x &&
-    (x.role === "user" || x.role === "assistant") &&
-    typeof x.content === "string" &&
-    x.content.length > 0 &&
-    x.content.length <= MAX_LARGO
-  );
+function esMensaje(m: unknown): m is Anthropic.MessageParam & { content: string } {
+  const x = m as { role?: unknown; content?: unknown } | null;
+  if (!x || typeof x.content !== "string" || !x.content.trim()) return false;
+  if (x.role === "user") return x.content.length <= MAX_LARGO_USUARIO;
+  return x.role === "assistant" && x.content.length <= MAX_LARGO_ASISTENTE;
 }
 
 export async function POST(request: Request) {
-  const url = process.env.QUICKTURNO_CHAT_URL;
-  if (!url) return Response.json({ error: "Chat no configurado" }, { status: 503 });
+  if (!process.env.ANTHROPIC_API_KEY) return Response.json({ error: "Chat no configurado" }, { status: 503 });
 
   const cuerpo = await request.json().catch(() => null);
   const messages: unknown = cuerpo?.messages;
-  if (!Array.isArray(messages) || !messages.length || messages.length > MAX_MENSAJES || !messages.every(esMensaje)) {
+  if (
+    !Array.isArray(messages) ||
+    !messages.length ||
+    messages.length > MAX_PREGUNTAS * 2 ||
+    !messages.every(esMensaje) ||
+    messages[0].role !== "user" ||
+    messages[messages.length - 1].role !== "user"
+  ) {
     return Response.json({ error: "Solicitud inválida" }, { status: 400 });
   }
 
+  const ip = request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local";
+  if (excedeLimite(ip)) return Response.json({ error: "Límite alcanzado" }, { status: 429 });
+
   try {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        bot: process.env.QUICKTURNO_BOT_ID,
-        messages: messages.map(({ role, content }) => ({ role, content })),
-      }),
-      signal: AbortSignal.timeout(20_000),
+    const cliente = new Anthropic({ timeout: 30_000, maxRetries: 1 });
+    const respuesta = await cliente.beta.messages.create({
+      model: "claude-opus-5-5",
+      max_tokens: 4000,
+      output_config: { effort: "low" },
+      system: INSTRUCCIONES,
+      messages: messages.map(({ role, content }) => ({ role, content })),
+      // Si el modelo declina por seguridad, la API reintenta con otro modelo.
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
     });
-    if (res.status === 429) return Response.json({ error: "Límite alcanzado" }, { status: 429 });
-    const data = res.ok ? await res.json() : null;
-    if (typeof data?.reply !== "string") throw new Error(`Respuesta inesperada (${res.status})`);
-    return Response.json({ reply: data.reply });
+    const reply = respuesta.content
+      .flatMap((b) => (b.type === "text" ? [b.text] : []))
+      .join("")
+      .trim();
+    if (respuesta.stop_reason === "refusal" || !reply) {
+      return Response.json({ reply: "Con eso no puedo ayudarte aquí. Escríbenos por WhatsApp y lo vemos." });
+    }
+    return Response.json({ reply });
   } catch (e) {
-    console.error("[chat] QuickTurno no respondió:", e);
+    if (e instanceof Anthropic.RateLimitError) return Response.json({ error: "Límite alcanzado" }, { status: 429 });
+    console.error("[chat]", e instanceof Anthropic.APIError ? `${e.status} ${e.message}` : e);
     return Response.json({ error: "El asistente no está disponible" }, { status: 502 });
   }
 }
