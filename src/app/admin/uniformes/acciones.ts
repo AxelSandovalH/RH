@@ -13,28 +13,33 @@ function listo(mensaje: string): ResultadoAccion {
 }
 
 export async function cambiarSolicitud(_prev: ResultadoAccion, form: FormData): Promise<ResultadoAccion> {
-  const perfil = await requireRH();
+  await requireRH();
   const id = String(form.get("id"));
-  const accion = String(form.get("accion"));
+  const motivo = String(form.get("motivo") ?? "").trim();
   const supabase = await createClient();
+  const fallo = (m: string): ResultadoAccion => ({ ok: false, mensaje: m.replace(/^[A-Z_0-9]+: /, "") });
 
-  if (accion === "entregar") {
-    const { error } = await supabase.rpc("entregar_solicitud", { p_solicitud: id });
-    return error ? { ok: false, mensaje: error.message } : listo("Entregada; inventario descontado");
+  switch (form.get("accion")) {
+    case "autorizar": {
+      const { data, error } = await supabase.rpc("autorizar_solicitud", { p_solicitud: id, p_motivo: motivo || null });
+      if (error) return fallo(error.message);
+      return listo(data === "surtida" ? "Autorizada; piezas apartadas" : "Autorizada; sin existencia, queda en espera");
+    }
+    case "rechazar": {
+      const { error } = await supabase.rpc("rechazar_solicitud", { p_solicitud: id, p_motivo: motivo });
+      return error ? fallo(error.message) : listo("Rechazada");
+    }
+    case "cancelar": {
+      const { error } = await supabase.rpc("cancelar_solicitud", { p_solicitud: id, p_motivo: motivo });
+      return error ? fallo(error.message) : listo("Cancelada");
+    }
+    case "entregar": {
+      const { error } = await supabase.rpc("entregar_solicitud", { p_solicitud: id });
+      return error ? fallo(error.message) : listo("Entregada; inventario descontado");
+    }
+    default:
+      return { ok: false, mensaje: "Acción no válida" };
   }
-
-  const cambios =
-    accion === "aprobar" ? { estatus: "aprobada", aprobada_por: perfil.id }
-    : accion === "rechazar" ? { estatus: "rechazada", motivo_rechazo: String(form.get("motivo") ?? "") || null }
-    : null;
-  if (!cambios) return { ok: false, mensaje: "Acción no válida" };
-
-  const { error } = await supabase
-    .from("solicitudes")
-    .update({ ...cambios, updated_at: new Date().toISOString() })
-    .eq("id", id)
-    .in("estatus", ["pendiente", "requiere_aprobacion"]);
-  return error ? { ok: false, mensaje: error.message } : listo(accion === "aprobar" ? "Aprobada" : "Rechazada");
 }
 
 export async function agregarPrenda(_prev: ResultadoAccion, form: FormData): Promise<ResultadoAccion> {

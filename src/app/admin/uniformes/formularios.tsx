@@ -8,21 +8,29 @@ function Mensaje({ estado }: { estado: ResultadoAccion }) {
   return <span className={`text-xs ${estado.ok ? "text-emerald-700" : "text-red-600"}`}>{estado.mensaje}</span>;
 }
 
-export function AccionesSolicitud({ id, estatus }: { id: string; estatus: string }) {
+export function AccionesSolicitud({ id, estatus, conAlertas }: { id: string; estatus: string; conAlertas: boolean }) {
   const [estado, accion, enviando] = useActionState<ResultadoAccion, FormData>(cambiarSolicitud, null);
   const boton = "rounded-md px-3 py-1 text-xs font-medium disabled:opacity-50";
+  const borde = `${boton} border border-neutral-300`;
+  const nueva = estatus === "pendiente" || estatus === "requiere_aprobacion";
+  const autorizada = estatus === "aprobada" || estatus === "en_espera" || estatus === "surtida";
+  if (!nueva && !autorizada) return null;
   return (
-    <form action={accion} className="flex flex-wrap items-center justify-end gap-2">
+    <form action={accion} className="flex flex-col items-end gap-2">
       <input type="hidden" name="id" value={id} />
-      {(estatus === "pendiente" || estatus === "requiere_aprobacion") && (
-        <>
-          <button name="accion" value="aprobar" disabled={enviando} className={`${boton} bg-emerald-700 text-white`}>Aprobar</button>
-          <button name="accion" value="rechazar" disabled={enviando} className={`${boton} border border-neutral-300`}>Rechazar</button>
-        </>
-      )}
-      {(estatus === "aprobada" || estatus === "surtida") && (
-        <button name="accion" value="entregar" disabled={enviando} className={`${boton} bg-sky-700 text-white`}>Marcar entregada</button>
-      )}
+      <input
+        name="motivo"
+        aria-label="Motivo"
+        placeholder={nueva ? (conAlertas ? "Motivo de la excepción o del rechazo" : "Motivo (para rechazar)") : "Motivo (para cancelar)"}
+        className="w-64 max-w-full rounded-md border border-neutral-300 px-2 py-1 text-xs"
+      />
+      <div className="flex flex-wrap justify-end gap-2">
+        {nueva && <button name="accion" value="autorizar" disabled={enviando} className={`${boton} bg-emerald-700 text-white`}>{conAlertas ? "Autorizar excepción" : "Autorizar"}</button>}
+        {nueva && <button name="accion" value="rechazar" disabled={enviando} className={borde}>Rechazar</button>}
+        {estatus === "aprobada" && <button name="accion" value="autorizar" disabled={enviando} className={`${boton} bg-emerald-700 text-white`}>Revisar existencia</button>}
+        {estatus === "surtida" && <button name="accion" value="entregar" disabled={enviando} className={`${boton} bg-sky-700 text-white`}>Marcar entregada</button>}
+        {autorizada && <button name="accion" value="cancelar" disabled={enviando} className={borde}>Cancelar</button>}
+      </div>
       <Mensaje estado={estado} />
     </form>
   );

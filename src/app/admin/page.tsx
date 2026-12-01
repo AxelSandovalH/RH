@@ -14,7 +14,7 @@ export default async function InicioPage() {
     supabase.from("empleados").select("*", { count: "exact", head: true }).eq("estatus", "activo"),
     supabase.from("checadas").select("id_empleado, tipo").gte("fecha", hoy),
     supabase.from("solicitudes").select("*", { count: "exact", head: true }).in("estatus", ["pendiente", "requiere_aprobacion"]),
-    supabase.from("inventario").select("sku, cantidad_disponible, stock_minimo"),
+    supabase.from("inventario").select("sku, cantidad_disponible, cantidad_apartada, stock_minimo"),
     supabase
       .from("checadas")
       .select("id, tipo, fecha, empleados(nombre), ubicaciones(nombre)")
@@ -23,7 +23,7 @@ export default async function InicioPage() {
   ]);
 
   const presentes = new Set((checadasHoy.data ?? []).filter((c) => c.tipo === "entrada").map((c) => c.id_empleado)).size;
-  const bajoMinimo = (inventario.data ?? []).filter((i) => i.cantidad_disponible <= i.stock_minimo).length;
+  const bajoMinimo = (inventario.data ?? []).filter((i) => i.cantidad_disponible - i.cantidad_apartada <= i.stock_minimo).length;
 
   const indicadores = [
     { label: "Empleados activos", valor: empleados.count ?? 0, icon: Users, href: "/admin/empleados" },
