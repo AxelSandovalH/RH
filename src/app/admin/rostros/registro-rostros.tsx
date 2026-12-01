@@ -57,7 +57,13 @@ export function RegistroRostros() {
     }
     const supabase = createClient();
     const foto = await capturarFoto(video);
-    const ruta = `rostros/${elegido.id_empleado}/${crypto.randomUUID()}.jpg`;
+    const { data: empresa } = await supabase.rpc("mi_empresa");
+    if (!empresa) {
+      setMensaje("No se pudo identificar tu empresa. Vuelve a entrar o avisa al administrador.");
+      setOcupado(false);
+      return;
+    }
+    const ruta = `rostros/${empresa}/${elegido.id_empleado}/${crypto.randomUUID()}.jpg`;
     const subida = await supabase.storage.from("asistencia").upload(ruta, foto, { contentType: "image/jpeg" });
     const { error } = await supabase.from("rostros").insert({
       id_empleado: elegido.id_empleado,
