@@ -91,10 +91,9 @@ export function salpicar(filo: HTMLElement, letras: HTMLElement) {
   );
 }
 
-/** La misma salpicadura alrededor de un botón redondo. Las piezas se crean al vuelo y se quitan solas. */
+/** Salpicadura desde el contorno de un botón redondo, sin rellenarlo. Las piezas se crean al vuelo y se quitan solas. */
 export function salpicarBoton(boton: HTMLElement, color: string) {
   const { left, top, width, height } = boton.getBoundingClientRect();
-  const suave = "cubic-bezier(0.16, 1, 0.3, 1)";
   const centro = document.createElement("div");
   centro.setAttribute("aria-hidden", "true");
   centro.style.cssText = `position:fixed;left:${left + width / 2}px;top:${top + height / 2}px;z-index:2147483647;pointer-events:none`;
@@ -108,32 +107,12 @@ export function salpicarBoton(boton: HTMLElement, color: string) {
   }
 
   const piezas = [
-    pieza(
-      180,
-      `background:radial-gradient(closest-side,${color}b3,${color}33 55%,transparent)`,
-      [
-        { opacity: 0, scale: "0.25", easing: suave },
-        { opacity: 1, scale: "0.9", offset: 0.3, easing: "ease-in-out" },
-        { opacity: 0, scale: "1.15" },
-      ],
-      { duration: 950 },
-    ),
-    pieza(
-      width,
-      `background:radial-gradient(closest-side,#fff,${color} 55%,transparent)`,
-      [
-        { opacity: 0, scale: "0.4", easing: suave },
-        { opacity: 0.95, scale: "1.5", offset: 0.25, easing: "ease-in-out" },
-        { opacity: 0, scale: "2" },
-      ],
-      { duration: 650 },
-    ),
-    ...[2.6, 3.4].map((alcance, i) =>
+    ...[1.7, 2.3].map((alcance, i) =>
       pieza(
         width,
-        `border:${i ? 1 : 2}px solid ${color}`,
-        [{ opacity: 0.9, scale: "0.9" }, { opacity: 0, scale: String(alcance) }],
-        { duration: 800, delay: i * 90, easing: "cubic-bezier(0.25, 0.6, 0.4, 1)" },
+        `box-sizing:border-box;border:${i ? 1 : 2}px solid ${color};box-shadow:0 0 ${i ? 6 : 10}px ${color}`,
+        [{ opacity: 0.95, scale: "1" }, { opacity: 0, scale: String(alcance) }],
+        { duration: 750, delay: i * 90, easing: "cubic-bezier(0.25, 0.6, 0.4, 1)" },
       ),
     ),
     ...GOTAS.map(({ lado, ms }, i) => {
@@ -144,7 +123,7 @@ export function salpicarBoton(boton: HTMLElement, color: string) {
         lado + 1,
         `background:#c4b5fd;box-shadow:0 0 6px 1px ${color}`,
         [
-          { opacity: 1, translate: punto(width * 0.45) },
+          { opacity: 1, translate: punto(width * 0.5) },
           { opacity: 0.9, translate: punto(lejos * 0.85), offset: 0.5 },
           { opacity: 0, translate: punto(lejos, 12) },
         ],

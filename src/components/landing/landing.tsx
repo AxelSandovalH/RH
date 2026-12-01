@@ -1,11 +1,12 @@
 // Landing pública de Xayac, basada en axelsandoval.dev/es/checador.
+import Image from "next/image";
 import Link from "next/link";
-import { CalendarCheck, Check, Fingerprint, LogIn, MapPin, Plus } from "lucide-react";
+import { CalendarCheck, Fingerprint, LogIn, MapPin, Plus } from "lucide-react";
 import { BotonAgenda } from "./agenda";
+import { CarruselScroll } from "./carrusel-scroll";
 import { ChatFlotante } from "./chat-flotante";
 import { Hero } from "./hero";
 import { ScrollSuave } from "./scroll-suave";
-import { VideoDemo } from "./video-demo";
 
 const WHATSAPP = "526242370966";
 const wa = (texto: string) => `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(texto)}`;
@@ -19,33 +20,29 @@ const MODALIDADES = [
     icono: Fingerprint,
     etiqueta: "En uso hoy",
     titulo: "Kiosko de doble factor",
-    texto:
-      "La persona se identifica con su tarjeta RFID o con su huella dactilar, y la cámara compara su rostro con el registrado como segundo factor. La pantalla confirma nombre y hora, y la entrada o la salida queda guardada.",
+    texto: "La persona se identifica con tarjeta o huella y la cámara confirma su rostro. La entrada o salida queda guardada.",
     puntos: [
       "Tarjeta RFID o huella dactilar, a tu elección",
       "Reconocimiento facial como segundo factor",
       "Pantalla, cámara y lector, con una Raspberry Pi",
       "Si se cae el internet, guarda las checadas y las envía al volver",
     ],
+    encuadre: "50% 34%",
     video: { ...video("checador-oficina"), descripcion: "El kiosko instalado en la oficina." },
   },
   {
     icono: MapPin,
     etiqueta: "Para equipos fuera de oficina",
     titulo: "App en el celular",
-    texto:
-      "Para quien trabaja fuera de un punto fijo: marca entrada o salida y el sistema valida que esté dentro de la zona que definiste. Se abre en el navegador, sin tienda de apps.",
+    texto: "Marca entrada o salida desde el navegador, sin tienda de apps, validando que esté dentro de tu zona.",
     puntos: ["Zona definida por ti (radio y precisión del GPS)", "Intentos fuera de zona quedan con su motivo"],
+    encuadre: "50% 68%",
     video: { ...video("checador-celular"), descripcion: "La checada desde el celular." },
   },
 ];
 
-const GIROS = [
-  ["Hoteles y restaurantes", "Kiosko con tarjeta o huella, con rostro, en la entrada del personal."],
-  ["Constructoras", "App en el celular, con una zona por obra."],
-  ["Empresas de seguridad", "App en el celular, con una zona por puesto."],
-  ["Transporte", "App para quien va en ruta, y kiosko en la base."],
-];
+const TITULO_LAMINA = "mt-2 text-2xl font-semibold tracking-tight text-balance md:mt-3 md:text-4xl";
+const TEXTO_LAMINA = "mt-3 text-sm leading-relaxed text-pretty text-neutral-400 md:mt-5 md:text-base";
 
 const PRIVACIDAD = [
   ["Qué se captura", "Según la modalidad: número de tarjeta o huella dactilar, foto en cada checada con tarjeta, rasgos del rostro registrado y ubicación del celular al checar. Sirve sólo para registrar y verificar la asistencia."],
@@ -62,7 +59,6 @@ const PREGUNTAS = [
 
 const NAV = [
   ["#como-funciona", "Cómo funciona"],
-  ["#para-quien", "Para quién"],
   ["#preguntas", "Preguntas"],
 ];
 
@@ -106,7 +102,9 @@ export function Landing() {
 
       <header className="sticky top-0 z-40 border-b border-white/10 bg-[#070707]/85 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4">
-          <Link href="/" className="text-lg font-semibold tracking-tight">Xayac</Link>
+          <Link href="/" className="shrink-0 py-3">
+            <Image src="/brand/xayac-logo-horizontal-blanco.svg" alt="Xayac" width={764} height={182} loading="eager" className="h-[1.125rem] w-auto sm:h-[1.375rem]" />
+          </Link>
           <nav aria-label="Secciones" className="hidden gap-8 text-sm text-neutral-400 md:flex">
             {NAV.map(([href, texto]) => (
               <a key={href} href={href} className="py-3 hover:text-white">{texto}</a>
@@ -124,20 +122,53 @@ export function Landing() {
 
       <main id="contenido">
         <Hero>
-          <div className="mx-auto max-w-6xl px-4">
-            <section className="flex flex-col items-center py-16 text-center md:py-24">
-              <p className="max-w-2xl text-xl leading-relaxed text-pretty text-neutral-300 md:text-2xl">
-                Xayac es un checador con kiosko en tu sitio y app para el celular con geolocalización. Ya funciona en una
-                empresa de servicios náuticos en Los Cabos, con 2 unidades.
-              </p>
-              <VideoDemo
-                {...video("checador-kiosko")}
-                descripcion="El kiosko en reposo: la hora y el aviso para acercar la tarjeta."
-                proporcion="aspect-square"
-                className="mt-12 w-full max-w-lg"
-              />
-            </section>
-          </div>
+          <CarruselScroll
+            id="como-funciona"
+            etiqueta="Xayac en producción"
+            laminas={[
+              {
+                ...video("checador-kiosko"),
+                descripcion: "El kiosko en reposo: la hora y el aviso para acercar la tarjeta.",
+                encuadre: "95% 50%",
+                contenido: (
+                  <>
+                    <p className="flex items-start gap-2 text-sm font-medium text-emerald-400">
+                      <MapPin size={18} className="shrink-0" aria-hidden /> Ya operando en servicios náuticos de Los Cabos, BCS
+                    </p>
+                    <h2 className={TITULO_LAMINA}>Conócelo operando en producción.</h2>
+                    <p className={TEXTO_LAMINA}>
+                      Kiosko físico con lector RFID y cámara, conectado a app móvil con geolocalización. Activo en una
+                      empresa de servicios náuticos en Los Cabos.
+                    </p>
+                    <dl className="mt-4 grid grid-cols-[auto_auto] justify-start gap-x-8 border-t border-white/10 pt-4 md:mt-8 md:gap-x-12 md:pt-6">
+                      <div>
+                        <dt className="text-lg font-semibold tracking-tight md:text-2xl">2 unidades</dt>
+                        <dd className="mt-1 text-xs text-neutral-400 md:text-sm">Instaladas y en uso</dd>
+                      </div>
+                      <div>
+                        <dt className="sr-only">Cliente</dt>
+                        <dd className="text-lg font-semibold tracking-tight md:text-2xl">Papillon Yachts</dd>
+                      </div>
+                    </dl>
+                  </>
+                ),
+              },
+              ...MODALIDADES.map(({ icono: Icono, etiqueta, titulo, texto, puntos, encuadre, video: v }) => ({
+                ...v,
+                encuadre,
+                puntos,
+                contenido: (
+                  <>
+                    <p className="flex items-center gap-2 text-sm font-medium text-emerald-400">
+                      <Icono size={18} aria-hidden /> {etiqueta}
+                    </p>
+                    <h2 className={TITULO_LAMINA}>{titulo}</h2>
+                    <p className={TEXTO_LAMINA}>{texto}</p>
+                  </>
+                ),
+              })),
+            ]}
+          />
         </Hero>
 
         <div className="mx-auto max-w-6xl px-4">
@@ -158,46 +189,6 @@ export function Landing() {
               Xayac te da el registro electrónico de entradas y salidas. No sustituye asesoría legal: confirma con tu
               abogado o contador qué te corresponde.
             </p>
-          </Seccion>
-
-          <Seccion id="como-funciona" etiqueta="Cómo funciona" titulo="Dos formas de checar, un solo registro.">
-            <div className="flex flex-col gap-16">
-              {MODALIDADES.map(({ icono: Icono, etiqueta, titulo, texto, puntos, video: v }, i) => (
-                <article key={titulo} className="grid items-center gap-8 md:grid-cols-2">
-                  <div className={i % 2 ? "md:order-2" : ""}>
-                    <p className="flex items-center gap-2 text-sm font-medium text-emerald-400">
-                      <Icono size={18} aria-hidden /> {etiqueta}
-                    </p>
-                    <h3 className="mt-2 text-2xl font-semibold">{titulo}</h3>
-                    <p className="mt-3 leading-relaxed text-neutral-400">{texto}</p>
-                    <ul className="mt-5 flex flex-col gap-3">
-                      {puntos.map((p) => (
-                        <li key={p} className="flex gap-3">
-                          <Check size={18} className="mt-1 shrink-0 text-emerald-400" aria-hidden />
-                          {p}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                  <VideoDemo {...v} proporcion="aspect-[9/16]" className="mx-auto w-full max-w-xs" />
-                </article>
-              ))}
-            </div>
-            <p className="mt-12 max-w-2xl text-sm text-neutral-400">
-              Cada checada guarda la persona, si fue entrada o salida, fecha, hora y zona; en el kiosko con tarjeta,
-              también una foto de respaldo. Un panel web muestra la lista por día.
-            </p>
-          </Seccion>
-
-          <Seccion id="para-quien" etiqueta="Para quién es" titulo="Negocios con personal por turnos o en varios lugares.">
-            <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {GIROS.map(([giro, texto]) => (
-                <li key={giro} className="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
-                  <h3 className="font-semibold">{giro}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-neutral-400">{texto}</p>
-                </li>
-              ))}
-            </ul>
           </Seccion>
 
           <Seccion id="privacidad" etiqueta="Privacidad" titulo="Qué datos captura y para qué.">

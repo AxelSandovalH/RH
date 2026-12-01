@@ -3,9 +3,16 @@ import { redirect } from "next/navigation";
 import { Landing } from "@/components/landing/landing";
 import { createClient } from "@/lib/supabase/server";
 
+const title = "Xayac · Checador de asistencia";
+const description = "Checador de asistencia con kiosko en tu sitio y app para el celular con geolocalización.";
+
+// La imagen para compartir y los iconos salen de los archivos de `app/`.
 export const metadata: Metadata = {
-  title: "Xayac · Checador de asistencia",
-  description: "Checador de asistencia con kiosko en tu sitio y app para el celular con geolocalización.",
+  title,
+  description,
+  alternates: { canonical: "/" },
+  openGraph: { type: "website", locale: "es_MX", siteName: "Xayac", url: "/", title, description },
+  twitter: { card: "summary_large_image" },
 };
 
 // Depende de la sesión: puede bloquear en servidor.

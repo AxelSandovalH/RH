@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { FormLogin } from "./form-login";
@@ -17,8 +18,10 @@ export default function LoginPage() {
         <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">
           <p className="font-mono text-xs tracking-[0.2em] text-zinc-500 uppercase">Acceso</p>
           <div aria-hidden className="my-3 h-px w-6 bg-white/20" />
-          <h1 className="text-3xl font-semibold tracking-tight">Xayac</h1>
-          <p className="mt-1 mb-8 text-sm text-zinc-400">Asistencia · Uniformes · Empleados</p>
+          <h1>
+            <Image src="/brand/xayac-logo-horizontal-blanco.svg" alt="Xayac" width={764} height={182} loading="eager" className="h-9 w-auto" />
+          </h1>
+          <p className="mt-4 mb-8 text-sm text-zinc-400">Asistencia · Uniformes · Empleados</p>
           <FormLogin />
         </div>
       </div>

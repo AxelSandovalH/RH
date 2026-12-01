@@ -60,6 +60,8 @@ const SILUETA = `url(${rutaCuadro(CUADROS - 1)})`;
 const BASE_FRENTE = 0.87; // dónde termina el equipo de frente, en fracción del alto de la imagen
 // Mayúsculas dentro de la caja de "Xayac", en fracciones del tamaño de letra: dónde apoyan y cuánto miden.
 const LETRA = { apoyo: 0.86, alto: 0.72 };
+const AIRE = 0.19; // espacio entre el equipo y las letras ya posadas, en tamaños de letra
+const ENCOGE = 0.72; // en vertical, a cuánto se reduce el equipo mientras se lee un texto a su lado
 const FUERZA_RESPLANDOR = 0.7;
 // Luz que las letras de atrás dejan pasar: sólo sombras muy difusas (radios en alturas de letra), sin
 // cuerpo ni trazo. Se dibuja una vez, a baja resolución: al hacer scroll sólo se desplaza.
@@ -95,8 +97,8 @@ function avanceEn(scroll: number) {
  * Hero con "Xayac" en grande y el checador por encima. Inicia en penumbra, con un acercamiento a la
  * parte superior del equipo; al hacer scroll la escena queda fija mientras el equipo sube, gira, se
  * ilumina y termina completo y de frente. Cada vez que queda de canto sale un texto desde el centro,
- * por detrás del equipo: "Asistencia" a la izquierda y después "Nómina" a la derecha (en pantallas
- * verticales, el primero arriba de "Xayac" y el segundo bajo el equipo), con una pausa suave del giro.
+ * por detrás del equipo: "Asistencia" a la izquierda y después "Nómina" a la derecha, con una pausa
+ * suave del giro (en pantallas verticales el equipo se hace a un lado para dejarles sitio).
  * Después de la vista de frente, "Xayac" se queda pegado bajo el encabezado hasta posarse en el filo
  * de la sección siguiente, donde salpica. Mientras el equipo le pasa por delante, su frente recibe un
  * resplandor rojo difuso desde las letras.
@@ -153,8 +155,8 @@ export function Hero({ children }: { children: ReactNode }) {
     // Diferencia entre la vista inicial y la final (la que define el CSS).
     let inicio = { x: 0, y: 0, escala: 1, titulo: 0 };
     const textos = [...la.children] as HTMLElement[];
-    // Posición de cada texto cuando está afuera, y su tamaño.
-    let afuera = { x: [0, 0], k: 1, vertical: false };
+    // Posición de cada texto cuando está afuera, su tamaño y, en vertical, cuánto se aparta el equipo.
+    let afuera = { x: [0, 0], k: 1, aparta: [] as { x: number; y: number }[] };
     let mostrado: number[] | null = null; // cuánto se ve cada texto
 
     function ponerPantalla(i: number) {
@@ -269,7 +271,6 @@ export function Hero({ children }: { children: ReactNode }) {
       const avance = actual;
       const suave = avance * avance * (3 - 2 * avance);
       const resta = 1 - suave;
-      m.style.transform = `translate3d(${inicio.x * resta}px, ${inicio.y * resta}px, 0) scale(${inicio.escala ** resta})`;
       t.style.transform = `translate3d(0, ${inicio.titulo * resta}px, 0)`;
       girar(suave);
       // Luz tenue desde arriba a la derecha, al quedar de frente.
@@ -289,14 +290,20 @@ export function Hero({ children }: { children: ReactNode }) {
         pendiente = true;
         return valor;
       });
+      // En vertical el equipo se encoge y se hace a un lado mientras sale cada texto.
+      let [dx, dy, encogido] = [0, 0, 1];
+      afuera.aparta.forEach((a, i) => {
+        dx += a.x * mostrado![i];
+        dy += a.y * mostrado![i];
+        encogido *= 1 - (1 - ENCOGE) * mostrado![i];
+      });
+      m.style.transform = `translate3d(${inicio.x * resta + dx}px, ${inicio.y * resta + dy}px, 0) scale(${inicio.escala ** resta * encogido})`;
       textos.forEach((x, i) => {
         const visible = mostrado![i];
         x.style.transform = `translate(calc(-50% + ${afuera.x[i] * visible}px), -50%) scale(${afuera.k * (0.9 + 0.1 * visible)})`;
         x.style.opacity = String(visible);
         x.style.filter = !tactil && visible < 1 ? `blur(${(1 - visible) * 10}px)` : "";
       });
-      // En vertical el segundo texto sale abajo: el globo del asistente se aparta mientras tanto.
-      document.documentElement.toggleAttribute("data-texto-bajo", afuera.vertical && mostrado[1] > 0.01);
       if (pendiente) cuadro = requestAnimationFrame(pintar);
     }
 
@@ -329,7 +336,7 @@ export function Hero({ children }: { children: ReactNode }) {
       const tamLetra = parseFloat(getComputedStyle(t).fontSize);
       const pie = mc.offsetTop + t.offsetTop + tamLetra * LETRA.apoyo;
       const baseEquipo = m.offsetTop + mc.offsetTop + margenY + BASE_FRENTE * altoImg;
-      const separa = Math.max(0, tamLetra * (LETRA.alto + 0.08) - (e.offsetHeight - baseEquipo));
+      const separa = Math.max(0, tamLetra * (LETRA.alto + AIRE) - (e.offsetHeight - baseEquipo));
       contacto = Math.max(0, e.offsetHeight + separa - pie);
       const pegado = parseFloat(getComputedStyle(e).top);
       aterrizaje.current!.style.marginTop = `${separa}px`;
@@ -353,7 +360,7 @@ export function Hero({ children }: { children: ReactNode }) {
       const vertical = mc.offsetWidth < mc.offsetHeight * 0.9;
       const tituloArriba = Math.max(t.offsetTop, mc.offsetHeight * (vertical ? 0.24 : 0.09));
       const arribaInicial = tituloArriba + parseFloat(getComputedStyle(t).fontSize) * SOLAPE_INICIAL;
-      const anchoInicial = mc.offsetWidth * (vertical ? 1.4 : 0.76);
+      const anchoInicial = mc.offsetWidth * (vertical ? 0.84 : 0.76);
       const altoInicial = (anchoInicial * alto) / ancho;
 
       inicio = {
@@ -362,42 +369,35 @@ export function Hero({ children }: { children: ReactNode }) {
         escala: altoInicial / alto,
         titulo: tituloArriba - t.offsetTop,
       };
-      // Textos. En horizontal salen por detrás del equipo hasta el hueco de su lado; en
-      // vertical no hay hueco a los lados: el primero va arriba de "Xayac" y el segundo bajo el equipo.
+      // Textos: salen por detrás del equipo hasta el hueco de su lado, a su misma altura. En vertical casi
+      // no hay hueco: el equipo se encoge y se va hacia la orilla contraria mientras se lee cada uno.
       const anchoE = e.offsetWidth;
-      const huecos = TEXTOS.map((txt, i) => {
+      const sitios = TEXTOS.map((txt, i) => {
         const momento = (txt.entra[1] + txt.sale[0]) / 2;
         const escala = inicio.escala ** (1 - momento);
-        const centroEquipo = ancho * txt.corrido * escala - inicio.x * momento;
-        const mitad = (ancho * txt.ancho * escala) / 2;
-        return anchoE / 2 - mitad + (i ? -centroEquipo : centroEquipo);
+        const reducida = vertical ? escala * ENCOGE : escala;
+        const centroEquipo = ancho * txt.corrido * reducida - inicio.x * momento;
+        const mitad = (ancho * txt.ancho * reducida) / 2;
+        const lado = i ? -1 : 1;
+        const destino = vertical ? lado * (anchoE / 2 - 8 - mitad) : centroEquipo;
+        return {
+          hueco: anchoE / 2 - mitad + lado * destino,
+          aparta: { x: destino - centroEquipo, y: (alto * (escala - reducida)) / 2 },
+          y: mc.offsetTop + arriba + (vertical ? (arribaInicial - arriba) * (1 - momento) + (alto * escala) / 2 : alto / 2),
+        };
       });
       const anchos = textos.map((x) => x.offsetWidth);
-      const letra = parseFloat(getComputedStyle(la).fontSize);
-      // Espacio libre sobre "Xayac" cuando está más arriba mientras se lee el primer texto.
-      const libre = mc.offsetTop + t.offsetTop + inicio.titulo * (1 - TEXTOS[0].sale[1]);
-      const k = vertical
-        ? Math.min(1, (anchoE - 32) / Math.max(...anchos), (libre - 8) / (letra * 1.25))
-        : Math.min(1, ...anchos.map((w, i) => (huecos[i] - 32) / w));
+      const k = Math.min(1, ...anchos.map((w, i) => (sitios[i].hueco - (vertical ? 20 : 32)) / w));
       // En horizontal terminan cargados hacia la orilla: más recorrido y lejos del equipo.
       afuera = {
         k,
-        vertical,
+        aparta: vertical ? sitios.map((s) => s.aparta) : [],
         x: anchos.map((w, i) => {
-          const orilla = vertical ? 16 : Math.max(12, (huecos[i] - w * k) * 0.25);
+          const orilla = vertical ? 12 : Math.max(12, (sitios[i].hueco - w * k) * 0.25);
           return (i ? 1 : -1) * (anchoE / 2 - orilla - (w * k) / 2);
         }),
       };
-      // En vertical, el segundo texto queda bajo la base que tiene el equipo en ese momento.
-      const despues = TEXTOS[1].sale[0];
-      const base =
-        mc.offsetTop + arriba + (arribaInicial - arriba) * (1 - despues) + alto * inicio.escala ** (1 - despues);
-      textos.forEach((x, i) => {
-        const y = !vertical
-          ? mc.offsetTop + arriba + alto / 2
-          : i ? Math.min(base + letra * k * 1.05, e.offsetHeight - letra * k * 0.75) : libre - letra * k * 0.65;
-        x.style.top = `${y}px`;
-      });
+      textos.forEach((x, i) => (x.style.top = `${sitios[i].y}px`));
       la.style.top = "0px";
       m.style.transformOrigin = `${centro - m.offsetLeft}px ${arriba - m.offsetTop}px`;
       // La base se funde a negro a poca distancia del borde superior del equipo.
@@ -432,7 +432,6 @@ export function Hero({ children }: { children: ReactNode }) {
       window.removeEventListener("scroll", alDesplazar);
       window.removeEventListener("scrollsuave", seguirSubida);
       cancelAnimationFrame(cuadro);
-      document.documentElement.removeAttribute("data-texto-bajo");
       document.documentElement.removeAttribute("data-lentos");
       secuencia.forEach((img) => (img.onload = null));
     };

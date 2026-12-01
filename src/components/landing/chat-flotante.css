@@ -21,8 +21,6 @@
 .waf-close { font-size: 1.9rem; line-height: 1; color: #fff; }
 
 .waf-bubble { position: relative; max-width: 250px; background: #f2f2f2; color: #0a0a0a; border-radius: 14px 14px 4px; padding: 0.85rem 2rem 0.85rem 1rem; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4); animation: mdlUp 0.25s var(--ease); }
-/* El hero lo pide cuando escribe en la parte baja de la pantalla. */
-[data-texto-bajo] .waf-bubble { visibility: hidden; }
 .waf-x { position: absolute; top: 0.3rem; right: 0.4rem; width: 28px; height: 28px; border: 0; background: none; font-size: 1.25rem; line-height: 1; color: #777; cursor: pointer; }
 .waf-bubble-btn { background: none; border: 0; padding: 0; font: inherit; font-size: 0.9rem; font-weight: 600; line-height: 1.35; color: #0a0a0a; text-align: left; cursor: pointer; }
 

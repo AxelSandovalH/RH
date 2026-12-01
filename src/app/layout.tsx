@@ -13,6 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://www.xayac.com"),
   title: "Xayac · Recursos Humanos",
   description: "ERP de Recursos Humanos: asistencia, uniformes y empleados",
 };
