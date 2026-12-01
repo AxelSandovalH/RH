@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { LogOut } from "lucide-react";
 import { MenuLateral } from "@/components/menu-lateral";
 import { requireRH } from "@/lib/auth";
+import { misModulos } from "@/lib/modulos";
 import { cerrarSesion } from "@/app/acciones-sesion";
 
 async function Usuario() {
@@ -21,6 +22,10 @@ async function Usuario() {
   );
 }
 
+async function Menu({ pie }: { pie: React.ReactNode }) {
+  return <MenuLateral pie={pie} modulos={await misModulos()} />;
+}
+
 // El control de acceso corre junto al contenido: si no es RH, redirige.
 async function Protegido({ children }: { children: React.ReactNode }) {
   await requireRH();
@@ -28,9 +33,12 @@ async function Protegido({ children }: { children: React.ReactNode }) {
 }
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
+  const pie = <Suspense fallback={null}><Usuario /></Suspense>;
   return (
     <div className="min-h-dvh bg-neutral-50 text-neutral-900 md:flex">
-      <MenuLateral pie={<Suspense fallback={null}><Usuario /></Suspense>} />
+      <Suspense fallback={<MenuLateral pie={null} />}>
+        <Menu pie={pie} />
+      </Suspense>
       <main className="min-w-0 flex-1 p-4 md:p-8">
         <Suspense fallback={<p className="text-sm text-neutral-400">Cargando…</p>}>
           <Protegido>{children}</Protegido>

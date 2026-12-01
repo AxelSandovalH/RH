@@ -1,3 +1,4 @@
+import { requireModulo } from "@/lib/modulos";
 import { createClient } from "@/lib/supabase/server";
 import { Etiqueta, Tarjeta, Titulo, Vacio, fmtFecha, fmtHora } from "@/components/ui";
 import { FormRegistro } from "./form-registro";
@@ -15,6 +16,7 @@ type Dispositivo = { id: string; nombre: string; requiere_gps: boolean; ubicacio
 type Solicitud = { id: string; estado: string; mensaje: string | null; created_at: string; empleados: { nombre: string } | null; dispositivos: { nombre: string } | null };
 
 export default async function HuellasPage() {
+  await requireModulo("huella");
   const supabase = await createClient();
   const [dispRes, empRes, solRes] = await Promise.all([
     supabase.from("dispositivos").select("id, nombre, requiere_gps, ubicaciones(nombre), huellas(id, slot, created_at, empleados(nombre, id_empleado))").order("nombre"),

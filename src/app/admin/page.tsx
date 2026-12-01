@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { ClipboardCheck, PackageX, Shirt, Users } from "lucide-react";
+import { misModulos } from "@/lib/modulos";
 import { createClient } from "@/lib/supabase/server";
 import { Tarjeta, Titulo, Vacio, Etiqueta, fmtHora, inicioDeHoy } from "@/components/ui";
 
 export default async function InicioPage() {
   const supabase = await createClient();
+  const mios = await misModulos();
+  const conUniformes = !mios || mios.includes("uniformes");
   const hoy = inicioDeHoy();
 
   const [empleados, checadasHoy, pendientes, inventario, recientes] = await Promise.all([
@@ -25,8 +28,8 @@ export default async function InicioPage() {
   const indicadores = [
     { label: "Empleados activos", valor: empleados.count ?? 0, icon: Users, href: "/admin/empleados" },
     { label: "Presentes hoy", valor: presentes, icon: ClipboardCheck, href: "/admin/asistencia" },
-    { label: "Solicitudes por atender", valor: pendientes.count ?? 0, icon: Shirt, href: "/admin/uniformes" },
-    { label: "Prendas bajo mínimo", valor: bajoMinimo, icon: PackageX, href: "/admin/uniformes" },
+    ...(conUniformes ? [{ label: "Solicitudes por atender", valor: pendientes.count ?? 0, icon: Shirt, href: "/admin/uniformes" },
+    { label: "Prendas bajo mínimo", valor: bajoMinimo, icon: PackageX, href: "/admin/uniformes" }] : []),
   ];
 
   return (

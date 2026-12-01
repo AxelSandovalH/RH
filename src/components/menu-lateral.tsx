@@ -3,29 +3,31 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { ClipboardCheck, Fingerprint, Home, Menu, ScanFace, Shirt, Users, X } from "lucide-react";
+import { Blocks, ClipboardCheck, Fingerprint, Home, Lock, Menu, ScanFace, Shirt, Users, X } from "lucide-react";
 
-const MODULOS = [
+const MODULOS: { href: string; label: string; icon: typeof Home; modulo?: string }[] = [
   { href: "/admin", label: "Inicio", icon: Home },
   { href: "/admin/asistencia", label: "Asistencia", icon: ClipboardCheck },
-  { href: "/admin/uniformes", label: "Uniformes y EPP", icon: Shirt },
+  { href: "/admin/uniformes", label: "Uniformes y EPP", icon: Shirt, modulo: "uniformes" },
   { href: "/admin/empleados", label: "Empleados", icon: Users },
   { href: "/admin/rostros", label: "Registrar rostros", icon: ScanFace },
-  { href: "/admin/huellas", label: "Huellas", icon: Fingerprint },
+  { href: "/admin/huellas", label: "Huellas", icon: Fingerprint, modulo: "huella" },
+  { href: "/admin/modulos", label: "Módulos", icon: Blocks },
 ];
 
-export function MenuLateral({ pie }: { pie: React.ReactNode }) {
+export function MenuLateral({ pie, modulos = null }: { pie: React.ReactNode; modulos?: string[] | null }) {
   const ruta = usePathname();
   const [abierto, setAbierto] = useState(false);
 
   const enlaces = (
     <nav className="flex flex-col gap-1">
-      {MODULOS.map(({ href, label, icon: Icono }) => {
+      {MODULOS.map(({ href, label, icon: Icono, modulo }) => {
+        const bloqueado = !!modulo && !!modulos && !modulos.includes(modulo);
         const activo = href === "/admin" ? ruta === href : ruta.startsWith(href);
         return (
           <Link
             key={href}
-            href={href}
+            href={bloqueado ? "/admin/modulos" : href}
             onClick={() => setAbierto(false)}
             className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm ${
               activo ? "bg-emerald-50 font-medium text-emerald-800" : "text-neutral-600 hover:bg-neutral-100"
@@ -33,6 +35,7 @@ export function MenuLateral({ pie }: { pie: React.ReactNode }) {
           >
             <Icono size={18} />
             {label}
+            {bloqueado && <Lock size={14} className="ml-auto text-neutral-400" aria-label="No contratado" />}
           </Link>
         );
       })}

@@ -1,3 +1,4 @@
+import { requireModulo } from "@/lib/modulos";
 import { createClient } from "@/lib/supabase/server";
 import { Etiqueta, Tarjeta, Titulo, Vacio, fmtFecha } from "@/components/ui";
 import { AccionesSolicitud, FormMovimiento, FormPrenda } from "./formularios";
@@ -24,6 +25,7 @@ type Solicitud = {
 
 export default async function UniformesPage({ searchParams }: { searchParams: Promise<{ ver?: string }> }) {
   const { ver = "abiertas" } = await searchParams;
+  await requireModulo("uniformes");
   const supabase = await createClient();
 
   let consulta = supabase
