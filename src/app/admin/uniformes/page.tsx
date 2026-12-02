@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requireModulo } from "@/lib/modulos";
 import { createClient } from "@/lib/supabase/server";
 import { Etiqueta, Tarjeta, Titulo, Vacio, fmtFecha } from "@/components/ui";
@@ -68,6 +69,7 @@ export default async function UniformesPage({ searchParams }: { searchParams: Pr
 
   return (
     <>
+      <Link href="/campo" className="float-right rounded-lg bg-emerald-700 px-4 py-2 text-sm font-medium text-white">Nueva solicitud</Link>
       <Titulo descripcion="Solicitudes de los supervisores e inventario por prenda y talla">Uniformes y EPP</Titulo>
 
       <Tarjeta className="mb-4">
