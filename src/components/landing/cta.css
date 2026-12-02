@@ -1,0 +1,31 @@
+/* Botones de acción: siguen suavemente al puntero (se acercan a él) y un brillo recorre su superficie. */
+[data-cta] {
+  position: relative;
+  translate: var(--tx, 0px) var(--ty, 0px);
+  transition: translate 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), scale 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+[data-cta]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(7.5rem circle at var(--mx, 50%) var(--my, 50%), var(--brillo, rgb(255 255 255 / 0.26)), transparent 70%);
+  transition: opacity 0.2s;
+}
+[data-cta]:hover {
+  scale: 1.035;
+}
+[data-cta]:hover::after {
+  opacity: 1;
+}
+@media (hover: none), (prefers-reduced-motion: reduce) {
+  [data-cta] {
+    translate: none;
+    transition: none;
+  }
+  [data-cta]:hover {
+    scale: 1;
+  }
+}

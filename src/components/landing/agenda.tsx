@@ -11,7 +11,7 @@ const inter = Inter({ subsets: ["latin"] });
 const ANTICIPO = "$100 MXN"; // se configura en QuickTurno; aquí sólo se anuncia
 const REVISA = "Revisa tu nombre y tu WhatsApp (10 dígitos).";
 
-/** Los próximos días, contados en la hora de Los Cabos. */
+/** Los próximos días, contados en la hora Zona Centro. */
 function proximosDias() {
   const [a, m, d] = new Intl.DateTimeFormat("en-CA", { timeZone: ZONA_HORARIA }).format(new Date()).split("-").map(Number);
   return Array.from({ length: DIAS_VISIBLES }, (_, i) => {
@@ -37,6 +37,7 @@ export function BotonAgenda({ whatsapp, className, children }: { whatsapp: strin
     <>
       <a
         href={PAGINA_RESERVA}
+        data-cta=""
         className={className}
         aria-haspopup="dialog"
         onClick={(e) => {
@@ -152,7 +153,7 @@ function Agenda({ whatsapp, cerrar }: { whatsapp: string; cerrar: () => void }) 
   );
 
   return (
-    <div ref={caja} tabIndex={-1} className={`${inter.className} ag`} role="dialog" aria-modal="true" aria-label="Agenda tu demo">
+    <div ref={caja} tabIndex={-1} data-lenis-prevent className={`${inter.className} ag`} role="dialog" aria-modal="true" aria-label="Agenda tu demo">
       <div className="ag-top">
         <div className="ag-bar" aria-hidden>
           <span style={{ width: `${((listo ? 3 : paso + 1) / 3) * 100}%` }} />
@@ -165,7 +166,7 @@ function Agenda({ whatsapp, cerrar }: { whatsapp: string; cerrar: () => void }) 
           <>
             <p className="ag-count">Listo</p>
             <h2 className="ag-q">Tu demo quedó agendada.</h2>
-            <p className="ag-note">{resumen} (hora de Los Cabos). Te escribimos por WhatsApp para mandarte el enlace de la videollamada.</p>
+            <p className="ag-note">{resumen} (hora Zona Centro, UTC-6). Te escribimos por WhatsApp para mandarte el enlace de la videollamada.</p>
             <div className="ag-actions">
               <button type="button" className="ag-next" onClick={cerrar}>Cerrar</button>
             </div>
@@ -190,7 +191,7 @@ function Agenda({ whatsapp, cerrar }: { whatsapp: string; cerrar: () => void }) 
                 <button key={h} type="button" className="ag-chip" aria-pressed={h === hora} onClick={() => setHora(h)}>{hora12(h)}</button>
               ))}
             </div>
-            <p className="ag-note">Hora de Los Cabos. Videollamada de 10 minutos.</p>
+            <p className="ag-note">Hora Zona Centro (UTC-6). Videollamada de 10 minutos.</p>
             {aviso}
             <div className="ag-actions">
               <button type="button" className="ag-next" disabled={!hora} onClick={() => ir(1)}>Continuar →</button>
@@ -224,7 +225,7 @@ function Agenda({ whatsapp, cerrar }: { whatsapp: string; cerrar: () => void }) 
             <h2 className="ag-q">Confirma tu demo.</h2>
             <div className="ag-sum">
               <b>{resumen}</b>
-              <span>Hora de Los Cabos · 10 minutos</span>
+              <span>Hora Zona Centro (UTC-6) · 10 minutos</span>
               <span>{nombre} · {numero}</span>
             </div>
             <p className="ag-note">

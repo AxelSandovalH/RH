@@ -21,7 +21,7 @@ const rutaCuadro = (i: number) => `/hero/giro-suave/${String(i).padStart(3, "0")
 const SOLAPE_INICIAL = 0.68;     // a qué altura de las letras arranca el equipo
 const PENUMBRA_PANTALLA = { inicio: 0.62, final: 0.16 }; // cuánto se oscurece la pantalla
 const SOMBRA = { inicio: 0.4, final: 0.1 }; // fundido a negro de la base
-const TRAMO_ANIMADO = 0.88;      // el resto del recorrido deja ver la vista completa
+const TRAMO_ANIMADO = 0.98;      // casi todo el recorrido anima el giro: sin zona muerta antes de que el equipo suba
 const INERCIA = 90;              // ms que tarda el equipo en alcanzar al scroll (aprox. dos tercios)
 const INERCIA_TEXTO = 220;       // ms: los textos entran y salen suaves aunque se deslice rápido
 // Textos laterales: uno cada vez que el equipo queda de canto ("Asistencia" a la izquierda y, media
@@ -53,6 +53,9 @@ const LUZ = "brightness-[1.18]"; // el mismo, para las fotos fijas
 const ALTO_ESCENA = "h-[calc(100svh-4rem)] min-h-[36rem] [container-type:size]";
 const MARCO =
   "absolute inset-0 [container-type:size] [--titulo:min(25vw,20rem)] md:[--titulo:min(22vw,36svh,22rem)] lg:m-auto lg:h-[min(100cqh,calc(100cqw*1184/1265))] lg:w-[min(100cqw,calc(100cqh*1265/1184))] lg:[--titulo:22cqw]";
+// Mismas letras dentro del recuadro negro: blancas, sin contorno, y la "Y" sigue roja (mismo tamaño y peso).
+const TITULO_BLANCO =
+  "absolute inset-x-0 top-[2cqh] origin-[50%_86%] pl-[0.08em] text-center text-[length:var(--titulo)] leading-none font-light tracking-[0.08em] text-white uppercase select-none";
 const TITULO =
   "absolute inset-x-0 bg-clip-text pl-[0.08em] text-center text-[length:var(--titulo)] leading-none font-light tracking-[0.08em] text-transparent uppercase select-none";
 // Silueta del equipo de frente (la pantalla queda fuera): recorta el resplandor y la luz tenue.
@@ -127,6 +130,10 @@ export function Hero({ children }: { children: ReactNode }) {
   const letrasLuz = useRef<HTMLCanvasElement>(null);
   const filo = useRef<HTMLDivElement>(null);
   const aterrizaje = useRef<HTMLDivElement>(null);
+  const capa = useRef<HTMLDivElement>(null);
+  const banda = useRef<HTMLDivElement>(null);
+  const escenaBanda = useRef<HTMLDivElement>(null);
+  const tituloBanda = useRef<HTMLParagraphElement>(null);
   const luz = useRef<HTMLDivElement>(null);
   const velo = useRef<HTMLDivElement>(null);
 
@@ -137,6 +144,7 @@ export function Hero({ children }: { children: ReactNode }) {
     const s = sombra.current!, la = lados.current!, mc = marco.current!;
     const ro = rotulo.current!, br = resplandor.current!, cl = letrasLuz.current!, lu = luz.current!;
     const ve = velo.current!, fi = filo.current!;
+    const ca = capa.current!, ba = banda.current!, eb = escenaBanda.current!, tb = tituloBanda.current!;
     const sinInercia = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     // En táctiles no se vuelve a las fotos ni se desenfoca el texto: ambas cosas parpadean.
     const tactil = window.matchMedia("(pointer: coarse)").matches;
@@ -150,6 +158,9 @@ export function Hero({ children }: { children: ReactNode }) {
     let recorrido = 1; // cuánto scroll permanece fija
     let tope = 0; // cuánto puede acompañar "Xayac" una vez que la escena se suelta
     let tocando: boolean | null = null;
+    let pieCapa = 0; // dónde apoyan las letras, medido desde lo alto de su capa
+    let bandaAlto = 0; // alto del recuadro blanco y lo que sobrepasa el filo
+    let bandaExtra = 0;
     let actual: number | null = null; // avance que se está mostrando
     let antes = 0;
     // Diferencia entre la vista inicial y la final (la que define el CSS).
@@ -215,9 +226,16 @@ export function Hero({ children }: { children: ReactNode }) {
       s.style.opacity = String(fundido * despejado);
       // Salpica al tocar bajando; para repetirlo hay que separarse primero. Al cargar no se dispara.
       if (alza >= contacto) {
-        if (tocando === false) salpicar(fi, t);
+        if (tocando === false) salpicar(fi, t, tb);
         tocando = true;
       } else if (tocando === null || alza < contacto - 40) tocando = false;
+      // El recuadro se llena de arriba abajo a medida que las letras bajan a posarse en él; las que
+      // quedan dentro pasan a ser blancas, con la "Y" roja (copia recortada al recuadro).
+      const cr = ca.getBoundingClientRect().top;
+      const br0 = ba.getBoundingClientRect().top;
+      const lleno = Math.min(bandaAlto, Math.max(0, cr + pieCapa - br0 + bandaExtra));
+      ba.style.clipPath = `inset(0 0 ${bandaAlto - lleno}px 0)`;
+      eb.style.transform = `translate3d(0, ${cr - br0}px, 0)`;
       const ver = suavizar(alza / 220);
       br.style.visibility = ver ? "visible" : "hidden";
       br.style.opacity = String(ver * FUERZA_RESPLANDOR);
@@ -335,11 +353,26 @@ export function Hero({ children }: { children: ReactNode }) {
       // equipo no caben las letras, esa sección se separa lo necesario para que lleguen despejadas.
       const tamLetra = parseFloat(getComputedStyle(t).fontSize);
       const pie = mc.offsetTop + t.offsetTop + tamLetra * LETRA.apoyo;
+      pieCapa = pie;
       const baseEquipo = m.offsetTop + mc.offsetTop + margenY + BASE_FRENTE * altoImg;
       const separa = Math.max(0, tamLetra * (LETRA.alto + AIRE) - (e.offsetHeight - baseEquipo));
       contacto = Math.max(0, e.offsetHeight + separa - pie);
       const pegado = parseFloat(getComputedStyle(e).top);
       aterrizaje.current!.style.marginTop = `${separa}px`;
+      // Recuadro negro: abarca las letras en su posición final (ancho del texto, alto de mayúsculas con aire).
+      const rango = document.createRange();
+      rango.selectNodeContents(t.firstChild!);
+      const ancho0 = aterrizaje.current!.offsetWidth;
+      const anchoBanda = Math.min(ancho0, rango.getBoundingClientRect().width + tamLetra * 0.5);
+      bandaExtra = tamLetra * 0.03;
+      bandaAlto = tamLetra * (LETRA.alto + AIRE) + bandaExtra;
+      Object.assign(ba.style, {
+        left: `${(ancho0 - anchoBanda) / 2}px`,
+        width: `${anchoBanda}px`,
+        top: `${-(bandaAlto - bandaExtra)}px`,
+        height: `${bandaAlto}px`,
+      });
+      Object.assign(eb.style, { left: `${-(ancho0 - anchoBanda) / 2}px`, width: `${ancho0}px` });
       tope = contacto;
       ro.style.bottom = `${-tope}px`;
       comienzo = p.getBoundingClientRect().top + window.scrollY - pegado;
@@ -447,7 +480,7 @@ export function Hero({ children }: { children: ReactNode }) {
       >
         {/* "Xayac" va en su propia capa, detrás de la escena: así puede quedarse cuando el equipo sube. */}
         <div ref={rotulo} className="pointer-events-none absolute inset-x-0 top-0 bottom-0">
-          <div className={`sticky top-16 ${ALTO_ESCENA}`}>
+          <div ref={capa} className={`sticky top-16 ${ALTO_ESCENA}`}>
             <div className={MARCO}>
               <h1
                 ref={titulo}
@@ -562,7 +595,16 @@ export function Hero({ children }: { children: ReactNode }) {
       </section>
 
       {/* La sección siguiente: en su filo aterriza "Xayac". */}
-      <div ref={aterrizaje} className="relative">
+      <div ref={aterrizaje} className="relative overflow-x-clip">
+        <div ref={banda} aria-hidden className="pointer-events-none absolute overflow-hidden bg-[#070707]" style={{ clipPath: "inset(0 0 100% 0)" }}>
+          <div ref={escenaBanda} className={`absolute top-0 ${ALTO_ESCENA}`}>
+            <div className={MARCO}>
+              <p ref={tituloBanda} className={TITULO_BLANCO}>
+                Xa<span className="text-[#ff1f43]">y</span>ac
+              </p>
+            </div>
+          </div>
+        </div>
         <Salpicadura ref={filo} />
         {children}
       </div>

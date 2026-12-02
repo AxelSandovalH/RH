@@ -15,26 +15,26 @@ const GOTAS = Array.from({ length: 26 }, (_, i) => {
 
 const CENTRADO = "absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 opacity-0";
 
-/** Filo sobre el que aterriza "Xayac": una línea tenue que, al tocarse, salpica luz roja. */
+/** Filo sobre el que aterriza "Xayac": una línea tenue que, al tocarse, salpica luz blanca (el recuadro de "Xayac" es negro). */
 export function Salpicadura({ ref }: { ref: Ref<HTMLDivElement> }) {
   return (
     <div ref={ref} aria-hidden className="pointer-events-none absolute inset-x-0 top-0 mx-auto h-0 w-[min(88%,72rem)]">
-      <span className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/10 to-transparent" />
+      <span className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/15 to-transparent" />
       <span
         data-halo
-        className={`${CENTRADO} h-28 w-full bg-[radial-gradient(closest-side,rgb(255_31_67/0.5),rgb(255_31_67/0.14)_55%,transparent)]`}
+        className={`${CENTRADO} h-28 w-full bg-[radial-gradient(closest-side,rgb(255_255_255/0.3),rgb(255_255_255/0.08)_55%,transparent)]`}
       />
-      <span data-onda className={`${CENTRADO} h-7 w-full rounded-[50%] border border-[#ff4a66]/70`} />
-      <span data-onda className={`${CENTRADO} h-12 w-full rounded-[50%] border border-[#ff4a66]/40`} />
+      <span data-onda className={`${CENTRADO} h-7 w-full rounded-[50%] border border-white/60`} />
+      <span data-onda className={`${CENTRADO} h-12 w-full rounded-[50%] border border-white/30`} />
       <span
         data-filo
-        className={`${CENTRADO} h-0.5 w-full bg-[linear-gradient(90deg,transparent,#ff1f43_22%,#fff_50%,#ff1f43_78%,transparent)] shadow-[0_0_14px_1px_rgb(255_31_67/0.7)]`}
+        className={`${CENTRADO} h-0.5 w-full bg-[linear-gradient(90deg,transparent,#fff_22%,#fff_78%,transparent)] shadow-[0_0_14px_1px_rgb(255_255_255/0.6)]`}
       />
       {GOTAS.map(({ x, lado }, i) => (
         <span
           key={i}
           data-gota
-          className="absolute top-0 rounded-full bg-[#ff8093] opacity-0 shadow-[0_0_6px_#ff1f43]"
+          className="absolute top-0 rounded-full bg-white opacity-0 shadow-[0_0_6px_#fff]"
           style={{ left: `${x * 100}%`, width: lado, height: lado }}
         />
       ))}
@@ -43,7 +43,7 @@ export function Salpicadura({ ref }: { ref: Ref<HTMLDivElement> }) {
 }
 
 /** El golpe: destello sobre el filo, ondas, gotas de luz y un leve rebote de las letras. */
-export function salpicar(filo: HTMLElement, letras: HTMLElement) {
+export function salpicar(filo: HTMLElement, ...letras: HTMLElement[]) {
   // La curva va en cada tramo: puesta en la animación entera, el destello se apagaría casi al instante.
   const suave = "cubic-bezier(0.16, 1, 0.3, 1)";
   const todos = (nombre: string) => filo.querySelectorAll<HTMLElement>(`[data-${nombre}]`);
@@ -85,9 +85,11 @@ export function salpicar(filo: HTMLElement, letras: HTMLElement) {
       { duration: ms, easing: "ease-out" },
     );
   });
-  letras.animate(
-    [{ scale: "1 1" }, { scale: "1.012 0.95", offset: 0.22 }, { scale: "0.996 1.018", offset: 0.55 }, { scale: "1 1" }],
-    { duration: 560, easing: "ease-out" },
+  letras.forEach((x) =>
+    x.animate(
+      [{ scale: "1 1" }, { scale: "1.012 0.95", offset: 0.22 }, { scale: "0.996 1.018", offset: 0.55 }, { scale: "1 1" }],
+      { duration: 560, easing: "ease-out" },
+    ),
   );
 }
 

@@ -4,7 +4,6 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 const TRAMO = 110; // svh de scroll por cada cambio de lámina
 const REPOSO = 0.2; // parte de cada tramo, al inicio y al final, en la que la lámina casi no se mueve
-const CAIDA = 40; // % de su alto que baja la lámina mientras sale por la izquierda
 const FORMATO = 4 / 5; // ancho/alto común de los videos: todas las láminas miden lo mismo
 
 type Lamina = {
@@ -36,27 +35,33 @@ function VideoSolo({ src, poster, descripcion, encuadre }: Omit<Lamina, "conteni
   }, []);
 
   return (
-    <video
-      ref={ref}
-      src={src}
-      poster={poster}
-      muted
-      loop
-      playsInline
-      preload="none"
-      disablePictureInPicture
-      aria-label={descripcion}
-      // Si el teléfono bloquea el arranque automático (ahorro de batería), un toque lo inicia.
-      onClick={(e) => void e.currentTarget.play().catch(() => {})}
-      className="block rounded-2xl border border-white/10 object-cover"
-      style={{ aspectRatio: FORMATO, width: `min(100cqw, 100cqh * ${FORMATO})`, objectPosition: encuadre }}
-    />
+    <div
+      className="overflow-hidden rounded-2xl border border-white/10"
+      style={{ aspectRatio: FORMATO, width: `min(100cqw, 100cqh * ${FORMATO})` }}
+    >
+      <video
+        ref={ref}
+        src={src}
+        poster={poster}
+        muted
+        loop
+        playsInline
+        preload="none"
+        disablePictureInPicture
+        aria-label={descripcion}
+        // Si el teléfono bloquea el arranque automático (ahorro de batería), un toque lo inicia.
+        onClick={(e) => void e.currentTarget.play().catch(() => {})}
+        className="block size-full object-cover"
+        style={{ objectPosition: encuadre }}
+      />
+    </div>
   );
 }
 
 /**
- * Carrusel a pantalla completa que avanza con el scroll: cada lámina (video 60%, texto 40%) sale por
- * la izquierda bajando mientras la siguiente entra por la derecha. Los puntos de la lista aparecen
+ * Carrusel a pantalla completa que avanza con el scroll en diagonal: el contenido se desliza hacia la
+ * izquierda y hacia arriba a la vez, y cada lámina (video 60%, texto 40%) nace desde abajo a la derecha.
+ * Los puntos de la lista aparecen
  * uno a uno cuando su lámina queda al frente.
  */
 export function CarruselScroll({ id, etiqueta, laminas }: { id: string; etiqueta: string; laminas: Lamina[] }) {
@@ -70,21 +75,37 @@ export function CarruselScroll({ id, etiqueta, laminas }: { id: string; etiqueta
       const s = seccion.current!;
       const c = caja.current!;
       // Lo que la caja fija ha bajado dentro de su sección, medido en láminas.
-      const libre = s.offsetHeight - c.offsetHeight;
-      const bajado = c.getBoundingClientRect().top - s.getBoundingClientRect().top;
+      const alto = window.innerHeight;
+      // El último tramo (135% de la ventana) queda libre: la sección verde entra cuando la última lámina ya está asentada
+      // y el carrusel sigue fijo, sin moverse, hasta que ella lo cubre por completo.
+      const total = s.offsetHeight - c.offsetHeight;
+      const libre = total - alto * 1.35;
+      // La caja tiene transformación: lo que ha bajado se mide con la sección (queda fija a 4rem del borde).
+      const arriba = s.getBoundingClientRect().top;
+      const bajado = Math.min(total, Math.max(0, parseFloat(getComputedStyle(c).top) - arriba));
       const x = Math.min(1, Math.max(0, bajado / libre)) * cambios;
       const i = Math.min(cambios - 1, Math.floor(x));
       const t = x - i;
       // Sigue al scroll en todo momento, con casi todo el viaje en la parte central del tramo.
       const paso = i + 0.08 * t + 0.92 * suavizar((t - REPOSO) / (1 - 2 * REPOSO));
+      // Las láminas van en diagonal (cada una abajo y a la derecha de la anterior) y el scroll recorre
+      // esa diagonal: todo el contenido se desliza hacia la izquierda y hacia arriba a la vez. El video y el
+      // texto se desplazan un poco más y un poco menos que la lámina, para dar profundidad.
       [...c.children].forEach((hijo, n) => {
         const lamina = hijo as HTMLElement;
-        const d = n - paso; // 0 al frente, positivo esperando a la derecha, negativo ya saliendo
+        const d = n - paso; // 0 al frente; positivo por llegar (abajo a la derecha), negativo ya pasada
         const lejos = Math.min(1, Math.abs(d));
-        lamina.style.transform = `translate3d(${d * 100}%, ${d < 0 ? lejos * CAIDA : 0}%, 0)`;
-        lamina.style.opacity = String(1 - lejos * (d < 0 ? 0.85 : 0.5));
+        lamina.style.transform = `translate3d(${d * 100}%, ${d * 100}%, 0) scale(${1 - 0.06 * lejos})`;
+        lamina.style.opacity = String(1 - 0.7 * lejos);
         lamina.style.visibility = lejos < 1 ? "visible" : "hidden";
+        const video = lamina.querySelector<HTMLElement>("[data-video]")!;
+        const texto = lamina.querySelector<HTMLElement>("[data-texto]")!;
+        video.style.transform = `translate3d(${d * 16}%, ${d * 16}%, 0)`;
+        texto.style.transform = `translate3d(${-d * 22}%, ${-d * 22}%, 0)`;
       });
+      // Mientras la sección verde la cubre, la caja del carrusel se aparta hacia arriba y se achica un poco.
+      const salida = Math.min(1, Math.max(0, (2.2 * alto - s.getBoundingClientRect().bottom) / (1.2 * alto)));
+      c.style.transform = `translate3d(0, ${-salida * 0.08 * alto}px, 0) scale(${1 - 0.03 * salida})`;
       setActiva(Math.round(paso));
     }
     const cuadro = requestAnimationFrame(mover);
@@ -97,7 +118,7 @@ export function CarruselScroll({ id, etiqueta, laminas }: { id: string; etiqueta
   }, [cambios]);
 
   return (
-    <section ref={seccion} id={id} aria-label={etiqueta} className="scroll-mt-16" style={{ height: `calc(100svh - 4rem + ${cambios * TRAMO}svh)` }}>
+    <section ref={seccion} id={id} aria-label={etiqueta} className="scroll-mt-16" style={{ height: `calc(235svh - 4rem + ${cambios * TRAMO}svh)` }}>
       <div ref={caja} className="sticky top-16 h-[calc(100svh-4rem)] overflow-clip">
         {laminas.map(({ contenido, puntos, ...video }, n) => (
           <article
@@ -109,10 +130,10 @@ export function CarruselScroll({ id, etiqueta, laminas }: { id: string; etiqueta
             style={n ? { visibility: "hidden" } : undefined}
           >
             <div className="mx-auto flex h-full max-w-7xl flex-col gap-5 px-4 py-4 md:grid md:grid-cols-[3fr_2fr] md:grid-rows-[100%] md:items-center md:gap-12 md:px-8 md:py-8">
-              <div className="grid min-h-0 flex-1 place-items-center [container-type:size] md:h-full">
+              <div data-video className="grid min-h-0 flex-1 place-items-center will-change-transform [container-type:size] md:h-full">
                 <VideoSolo {...video} />
               </div>
-              <div className="h-[19.5rem] shrink-0 md:h-auto md:max-w-md">
+              <div data-texto className="h-[16.75rem] shrink-0 will-change-transform md:h-auto md:max-w-md">
                 {contenido}
                 {puntos && (
                   <ul className="mt-3 flex flex-col gap-1.5 text-[0.8125rem] md:mt-8 md:gap-4 md:text-base">

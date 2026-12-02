@@ -5,8 +5,10 @@ import { CalendarCheck, Fingerprint, LogIn, MapPin, Plus } from "lucide-react";
 import { BotonAgenda } from "./agenda";
 import { CarruselScroll } from "./carrusel-scroll";
 import { ChatFlotante } from "./chat-flotante";
+import { CtaPuntero } from "./cta-puntero";
 import { Hero } from "./hero";
 import { ScrollSuave } from "./scroll-suave";
+import { CalendarioVigencia, EntradaVerde } from "./seccion-ley";
 
 const WHATSAPP = "526242370966";
 const wa = (texto: string) => `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(texto)}`;
@@ -65,7 +67,7 @@ const NAV = [
 function BotonDemo({ children = "Agenda una demo de 10 minutos", className = "" }: { children?: React.ReactNode; className?: string }) {
   return (
     <BotonAgenda whatsapp={DEMO}
-      className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-neutral-100 px-6 font-semibold text-neutral-950 transition-colors hover:bg-white ${className}`}>
+      className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-neutral-100 px-6 font-semibold text-neutral-950 transition-colors hover:bg-white [--brillo:rgb(0_0_0/0.13)] ${className}`}>
       <CalendarCheck size={18} aria-hidden />
       {children}
     </BotonAgenda>
@@ -74,7 +76,7 @@ function BotonDemo({ children = "Agenda una demo de 10 minutos", className = "" 
 
 function BotonLogin({ className = "" }) {
   return (
-    <Link href="/login"
+    <Link href="/login" data-cta=""
       className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-white/20 px-6 font-medium transition-colors hover:bg-white/10 ${className}`}>
       <LogIn size={18} aria-hidden />
       Iniciar sesión
@@ -96,6 +98,7 @@ export function Landing() {
   return (
     <div className="min-h-dvh bg-[#070707] font-sans text-neutral-100 [color-scheme:dark] [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-emerald-400">
       <ScrollSuave />
+      <CtaPuntero />
       <a href="#contenido" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-white focus:p-3 focus:text-black">
         Saltar al contenido
       </a>
@@ -136,11 +139,11 @@ export function Landing() {
                       <MapPin size={18} className="shrink-0" aria-hidden /> Ya operando en servicios náuticos de Los Cabos, BCS
                     </p>
                     <h2 className={TITULO_LAMINA}>Conócelo operando en producción.</h2>
-                    <p className={TEXTO_LAMINA}>
+                    <p className="mt-2 text-[0.8125rem] leading-relaxed text-pretty text-neutral-400 md:mt-5 md:text-base">
                       Kiosko físico con lector RFID y cámara, conectado a app móvil con geolocalización. Activo en una
                       empresa de servicios náuticos en Los Cabos.
                     </p>
-                    <dl className="mt-4 grid grid-cols-[auto_auto] justify-start gap-x-8 border-t border-white/10 pt-4 md:mt-8 md:gap-x-12 md:pt-6">
+                    <dl className="mt-3 grid grid-cols-[auto_auto] justify-start gap-x-8 border-t border-white/10 pt-3 md:mt-8 md:gap-x-12 md:pt-6">
                       <div>
                         <dt className="text-lg font-semibold tracking-tight md:text-2xl">2 unidades</dt>
                         <dd className="mt-1 text-xs text-neutral-400 md:text-sm">Instaladas y en uso</dd>
@@ -169,28 +172,65 @@ export function Landing() {
               })),
             ]}
           />
+          <EntradaVerde
+            id="por-que-ahora"
+            titulo="Registrar la jornada ya no es opcional"
+            pantalla={
+              <>
+                <p className="font-mono text-xs tracking-[0.2em] uppercase">Reforma laboral 2026</p>
+                <div className="mt-4 grid gap-6 md:mt-6 md:grid-cols-[1.4fr_1fr] md:items-end md:gap-16">
+                  <p aria-hidden data-titular className="text-[clamp(2.5rem,7.5vw,6rem)] leading-[0.95] font-semibold select-none group-data-hueco/ley:text-transparent">
+                    <span data-linea className="block">Registrar la</span>
+                    <span data-linea className="block">jornada ya no</span>
+                    <span data-linea className="block">es opcional.</span>
+                  </p>
+                  <div>
+                    <CalendarioVigencia />
+                  </div>
+                </div>
+                <p className="mt-6 max-w-2xl text-base leading-snug font-medium text-pretty md:mt-10 md:max-w-[34rem] md:text-xl md:leading-relaxed">
+                  La reforma a la Ley Federal del Trabajo obliga al patrón a llevar un registro electrónico de la jornada
+                  de cada persona trabajadora. Las reglas de la STPS sobre su alcance y sus excepciones aplican desde enero.
+                </p>
+              </>
+            }
+            bloque={
+              <>
+                <h3 data-bloque-titulo className="text-4xl font-semibold tracking-tight text-balance opacity-0 md:text-6xl">
+                  Lo que dice la ley
+                </h3>
+                <ol className="mt-6 grid w-full gap-3 md:mt-12 md:grid-cols-3 md:gap-4">
+                  {[
+                    ["1 may 2026", "Publicada en el DOF", "Se agrega el artículo 132, fracción XXXIV: registrar de forma electrónica el inicio y el término de la jornada."],
+                    ["1 ene 2027", "Reglas de la STPS", "Entran en vigor las disposiciones que definen el alcance del registro y sus excepciones."],
+                    ["250 a 5,000 UMA", "Multa por incumplir", "Es la sanción que prevé la ley para el patrón que no lleve el registro."],
+                  ].map(([dato, hito, texto]) => (
+                    <li key={dato} data-tarjeta className="rounded-3xl bg-[#04130c] p-5 text-neutral-100 opacity-0 md:p-7">
+                      <p className="text-2xl font-semibold tracking-tight tabular-nums md:text-4xl">{dato}</p>
+                      <p className="mt-1 text-sm font-semibold text-emerald-400 md:mt-2">{hito}</p>
+                      <p className="mt-2 text-sm leading-relaxed text-neutral-300 md:mt-4">{texto}</p>
+                    </li>
+                  ))}
+                </ol>
+              </>
+            }
+            pie={
+              <div className="mx-auto max-w-6xl px-4 py-10 md:py-14">
+                <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
+                  <p className="max-w-xl text-xl font-semibold tracking-tight text-balance md:text-2xl">
+                    Xayac registra cada entrada y salida con un kiosko en tu sitio y una app en el celular.
+                  </p>
+                  <BotonDemo className="bg-[#04130c]! text-white! hover:bg-black! [--brillo:rgb(255_255_255/0.2)]! md:shrink-0" />
+                </div>
+                <p className="mt-8 max-w-2xl text-sm font-medium opacity-80">
+                  Xayac no sustituye asesoría legal: confirma con tu abogado o contador qué te corresponde.
+                </p>
+              </div>
+            }
+          />
         </Hero>
 
         <div className="mx-auto max-w-6xl px-4">
-          <Seccion id="por-que-ahora" etiqueta="Por qué ahora" titulo="La ley ya pide registrar la jornada de forma electrónica.">
-            <ol className="grid gap-4 md:grid-cols-2">
-              {[
-                ["1 de mayo de 2026", "Se publica en el DOF", "La reforma a la Ley Federal del Trabajo agrega la obligación de llevar un registro electrónico de la jornada de cada trabajador."],
-                ["1 de enero de 2027", "Entran en vigor las reglas", "La STPS todavía emitirá las disposiciones sobre su alcance y sus excepciones."],
-              ].map(([fecha, hito, texto]) => (
-                <li key={fecha} className="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
-                  <p className="text-2xl font-semibold tabular-nums">{fecha}</p>
-                  <p className="mt-1 text-sm font-medium text-emerald-400">{hito}</p>
-                  <p className="mt-4 leading-relaxed text-neutral-400">{texto}</p>
-                </li>
-              ))}
-            </ol>
-            <p className="mt-6 max-w-2xl text-sm text-neutral-400">
-              Xayac te da el registro electrónico de entradas y salidas. No sustituye asesoría legal: confirma con tu
-              abogado o contador qué te corresponde.
-            </p>
-          </Seccion>
-
           <Seccion id="privacidad" etiqueta="Privacidad" titulo="Qué datos captura y para qué.">
             <dl className="grid gap-8 md:grid-cols-3">
               {PRIVACIDAD.map(([titulo, texto]) => (

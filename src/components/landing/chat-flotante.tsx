@@ -122,7 +122,7 @@ export function ChatFlotante({ whatsapp }: { whatsapp: string }) {
   return (
     <div className={`${inter.className} waf${!abierto && enPie ? " waf-hide" : ""}`}>
       {abierto && (
-        <div className="sc sc-qt" role="dialog" aria-label="Asistente de Xayac">
+        <div className="sc sc-qt" data-lenis-prevent role="dialog" aria-label="Asistente de Xayac">
           <div className="qtc-head sc-head">
             <span className="qtc-av sc-av" aria-hidden>
               {/* eslint-disable-next-line @next/next/no-img-element */}

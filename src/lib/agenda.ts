@@ -7,7 +7,7 @@ export const RESERVA = {
   consultor: "1e7a0822-e29e-4ec1-bc71-691bb5b7a244", // Axel Sandoval
 };
 export const PAGINA_RESERVA = `${QUICKTURNO}/book/${RESERVA.slug}`;
-export const ZONA_HORARIA = "America/Mazatlan"; // Los Cabos
+export const ZONA_HORARIA = "America/Mexico_City"; // Zona Centro, UTC-6 (sin horario de verano)
 export const DIAS_VISIBLES = 14;
 
 export const esFecha = (f: unknown): f is string => typeof f === "string" && /^\d{4}-\d{2}-\d{2}$/.test(f);
