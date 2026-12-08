@@ -1,7 +1,7 @@
 // Landing pública de Xayac, basada en axelsandoval.dev/es/checador.
 import Image from "next/image";
 import Link from "next/link";
-import { CalendarCheck, Fingerprint, LogIn, MapPin, Plus } from "lucide-react";
+import { Blocks, CalendarCheck, Check, ClipboardCheck, Fingerprint, LogIn, MapPin, PackageX, Plus, ScanFace, Shirt, Smartphone, Users } from "lucide-react";
 import { BotonAgenda } from "./agenda";
 import { CarruselScroll } from "./carrusel-scroll";
 import { ChatFlotante } from "./chat-flotante";
@@ -59,8 +59,88 @@ const PREGUNTAS = [
   ["¿Cuánto cuesta?", "El equipo se paga una sola vez y hay una mensualidad por la nube y el soporte, que depende de cuántas personas checan. En la demo te damos los montos."],
 ];
 
+const SISTEMA = [
+  { icono: ClipboardCheck, nombre: "Asistencia", texto: "Las checadas de cada día con su foto y ubicación, y quién está presente ahora." },
+  { icono: Users, nombre: "Empleados", texto: "Tu plantilla en un solo lugar: puesto, servicio y tallas de cada persona." },
+  { icono: Shirt, nombre: "Uniformes y EPP", texto: "Inventario por prenda y talla. Los supervisores piden desde campo y RH aprueba y entrega." },
+  { icono: ScanFace, nombre: "Rostros y huellas", texto: "Registra el rostro y la huella de cada persona para que el kiosko la reconozca." },
+];
+
+const MUESTRA = [
+  ["Elena Paz", "Entrada", "8:10 a.m."],
+  ["Diego Mora", "Entrada", "8:06 a.m."],
+  ["Carla Soto", "Salida", "5:12 p.m."],
+  ["Beto Lara", "Entrada", "8:02 a.m."],
+] as const;
+
+/** Vista de muestra del panel: datos de ejemplo, sólo decorativa. */
+function PanelMuestra() {
+  return (
+    <div aria-hidden className="overflow-hidden rounded-3xl border border-white/10 bg-[#0b0b0b] shadow-2xl shadow-emerald-400/5 select-none">
+      <div className="flex items-center gap-1.5 border-b border-white/10 px-4 py-3">
+        <span className="size-2.5 rounded-full bg-white/15" />
+        <span className="size-2.5 rounded-full bg-white/15" />
+        <span className="size-2.5 rounded-full bg-white/15" />
+        <span className="ml-3 font-mono text-[0.65rem] tracking-[0.2em] text-neutral-500 uppercase">Panel · Inicio</span>
+      </div>
+      <div className="p-4 md:p-6">
+        <div className="grid grid-cols-2 gap-2 md:gap-3">
+          {([[Users, "8", "Empleados activos"], [ClipboardCheck, "6", "Presentes hoy"], [Shirt, "2", "Solicitudes"], [PackageX, "3", "Prendas bajo mínimo"]] as const).map(([Icono, valor, texto]) => (
+            <div key={texto} className="rounded-2xl border border-white/10 bg-white/[0.03] p-3 md:p-4">
+              <Icono size={16} className="text-emerald-400" />
+              <p className="mt-3 text-2xl font-semibold tracking-tight tabular-nums md:text-3xl">{valor}</p>
+              <p className="text-xs text-neutral-400">{texto}</p>
+            </div>
+          ))}
+        </div>
+        <div className="mt-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3 md:p-4">
+          <p className="font-mono text-[0.65rem] tracking-[0.2em] text-emerald-400 uppercase">Últimas checadas</p>
+          <ul className="mt-2 divide-y divide-white/10 text-xs md:text-sm">
+            {MUESTRA.map(([nombre, tipo, hora]) => (
+              <li key={nombre + hora} className="flex items-center justify-between gap-2 py-2">
+                <span className="truncate">{nombre}</span>
+                <span className="flex shrink-0 items-center gap-2">
+                  <span className={`rounded-full px-2 py-0.5 text-[0.65rem] font-medium ${tipo === "Entrada" ? "bg-emerald-400/10 text-emerald-400" : "bg-sky-400/10 text-sky-300"}`}>{tipo}</span>
+                  <span className="text-neutral-400 tabular-nums">{hora}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const PLANES = [
+  {
+    icono: Smartphone,
+    nombre: "App",
+    para: "Equipos en campo o en varias sedes.",
+    pago: "Sólo mensualidad",
+    incluye: ["Checada desde el celular, sin tienda de apps", "Zona de checada definida por ti", "Panel de asistencia y catálogo de empleados"],
+  },
+  {
+    icono: Fingerprint,
+    nombre: "Kiosko",
+    para: "Oficinas, plantas y tiendas con un punto de entrada.",
+    pago: "Equipo en un solo pago + mensualidad",
+    incluye: ["Tarjeta RFID o huella, con rostro como segundo factor", "Guarda las checadas si se cae el internet", "Todo lo del plan App"],
+    destacado: true,
+  },
+  {
+    icono: Blocks,
+    nombre: "A la medida",
+    para: "Operaciones que quieren más que el checador.",
+    pago: "Cotización según tus módulos",
+    incluye: ["Kiosko y app combinados", "Módulo de uniformes y EPP", "Crece hacia un ERP para tu operación"],
+  },
+];
+
 const NAV = [
   ["#como-funciona", "Cómo funciona"],
+  ["#sistema", "Sistema"],
+  ["#planes", "Planes"],
   ["#preguntas", "Preguntas"],
 ];
 
@@ -176,23 +256,19 @@ export function Landing() {
             id="por-que-ahora"
             titulo="Registrar la jornada ya no es opcional"
             pantalla={
-              <>
+              <div className="flex flex-col items-center text-center">
                 <p className="font-mono text-xs tracking-[0.2em] uppercase">Reforma laboral 2026</p>
-                <div className="mt-4 grid gap-6 md:mt-6 md:grid-cols-[1.4fr_1fr] md:items-end md:gap-16">
-                  <p aria-hidden data-titular className="text-[clamp(2.5rem,7.5vw,6rem)] leading-[0.95] font-semibold select-none group-data-hueco/ley:text-transparent">
-                    <span data-linea className="block">Registrar la</span>
-                    <span data-linea className="block">jornada ya no</span>
-                    <span data-linea className="block">es opcional.</span>
-                  </p>
-                  <div>
-                    <CalendarioVigencia />
-                  </div>
-                </div>
-                <p className="mt-6 max-w-2xl text-base leading-snug font-medium text-pretty md:mt-10 md:max-w-[34rem] md:text-xl md:leading-relaxed">
-                  La reforma a la Ley Federal del Trabajo obliga al patrón a llevar un registro electrónico de la jornada
-                  de cada persona trabajadora. Las reglas de la STPS sobre su alcance y sus excepciones aplican desde enero.
+                <p aria-hidden data-titular className="mt-4 text-[clamp(2.5rem,8.2vw,7.5rem)] leading-[0.95] font-semibold text-neutral-950 select-none md:mt-6">
+                  <span className="hidden md:block">Registrar la jornada</span>
+                  <span className="hidden md:block">ya no es opcional.</span>
+                  <span className="block md:hidden">Registrar la</span>
+                  <span className="block md:hidden">jornada ya no</span>
+                  <span className="block md:hidden">es opcional.</span>
                 </p>
-              </>
+                <div className="mt-8 md:mt-10">
+                  <CalendarioVigencia />
+                </div>
+              </div>
             }
             bloque={
               <>
@@ -231,6 +307,59 @@ export function Landing() {
         </Hero>
 
         <div className="mx-auto max-w-6xl px-4">
+          <Seccion id="sistema" etiqueta="El sistema" titulo="Más que un checador: el panel de tu operación.">
+            <div className="grid items-center gap-10 lg:grid-cols-[1fr_1.1fr] lg:gap-16">
+              <div>
+                <p className="max-w-xl leading-relaxed text-neutral-400">
+                  Cada checada llega a un panel en la nube donde RH ve la asistencia del día, administra a su gente y lleva lo que la operación necesita. Activas sólo los módulos que usas.
+                </p>
+                <dl className="mt-8 grid gap-6 sm:grid-cols-2">
+                  {SISTEMA.map(({ icono: Icono, nombre, texto }) => (
+                    <div key={nombre}>
+                      <dt className="flex items-center gap-2 font-semibold">
+                        <Icono size={18} className="text-emerald-400" aria-hidden /> {nombre}
+                      </dt>
+                      <dd className="mt-2 text-sm leading-relaxed text-neutral-400">{texto}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <p className="mt-8 flex items-start gap-2 border-t border-white/10 pt-6 text-sm leading-relaxed text-neutral-300">
+                  <Blocks size={18} className="mt-0.5 shrink-0 text-emerald-400" aria-hidden />
+                  Empieza con el checador y suma módulos hasta tener un ERP a la medida de tu operación.
+                </p>
+              </div>
+              <PanelMuestra />
+            </div>
+          </Seccion>
+
+          <Seccion id="planes" etiqueta="Planes" titulo="Elige cómo checa tu equipo.">
+            <ul className="grid gap-4 md:grid-cols-3">
+              {PLANES.map(({ icono: Icono, nombre, para, pago, incluye, destacado }) => (
+                <li key={nombre}
+                  className={`flex flex-col rounded-3xl border p-6 md:p-8 ${destacado ? "border-emerald-400/60 bg-emerald-400/[0.06]" : "border-white/10 bg-white/[0.02]"}`}>
+                  <Icono size={24} className="text-emerald-400" aria-hidden />
+                  <h3 className="mt-5 text-2xl font-semibold tracking-tight">{nombre}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-neutral-400">{para}</p>
+                  <p className="mt-6 text-sm font-semibold">{pago}</p>
+                  <ul className="mt-6 space-y-3 border-t border-white/10 pt-6 text-sm leading-relaxed text-neutral-300">
+                    {incluye.map((punto) => (
+                      <li key={punto} className="flex gap-3">
+                        <Check size={16} className="mt-0.5 shrink-0 text-emerald-400" aria-hidden />
+                        {punto}
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-8 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+              <p className="max-w-xl text-sm leading-relaxed text-neutral-400">
+                La mensualidad depende de cuántas personas checan. Te damos los montos en la demo.
+              </p>
+              <BotonDemo className="md:shrink-0" />
+            </div>
+          </Seccion>
+
           <Seccion id="privacidad" etiqueta="Privacidad" titulo="Qué datos captura y para qué.">
             <dl className="grid gap-8 md:grid-cols-3">
               {PRIVACIDAD.map(([titulo, texto]) => (

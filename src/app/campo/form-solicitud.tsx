@@ -113,9 +113,9 @@ export function FormSolicitud({ inventario }: { inventario: Articulo[] }) {
     setEnviando(false);
   }
 
-  const campo = "w-full rounded-lg border border-neutral-300 bg-white px-3 py-3 text-base";
+  const campo = "w-full rounded-lg border border-white/15 bg-white/[0.03] px-3 py-3 text-base";
   const aviso = resultado && (
-    <p role="status" className={`rounded-lg p-3 text-sm ${resultado.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-700"}`}>
+    <p role="status" className={`rounded-lg p-3 text-sm ${resultado.ok ? "bg-emerald-400/10 text-emerald-400" : "bg-red-500/10 text-red-400"}`}>
       {resultado.mensaje}
     </p>
   );
@@ -128,17 +128,17 @@ export function FormSolicitud({ inventario }: { inventario: Articulo[] }) {
         <input value={texto} onChange={(e) => { setTexto(e.target.value); setResultados(null); }} className={campo}
           placeholder="Nombre, número o servicio" aria-label="Buscar colaborador" />
         {busqueda.length >= 2 && (
-          <ul className="divide-y divide-neutral-100 overflow-hidden rounded-lg border border-neutral-200 bg-white">
+          <ul className="divide-y divide-white/10 overflow-hidden rounded-lg border border-white/10 bg-white/[0.03]">
             {resultados?.map((e) => (
               <li key={e.id_empleado}>
-                <button onClick={() => { elegir(e); setSinTalla([]); }} className="w-full px-3 py-3 text-left hover:bg-neutral-50">
+                <button onClick={() => { elegir(e); setSinTalla([]); }} className="w-full px-3 py-3 text-left hover:bg-white/[0.03]">
                   <span className="block font-medium">{e.nombre}</span>
-                  <span className="text-sm text-neutral-500">{[e.id_empleado, e.puesto, e.servicio].filter(Boolean).join(" · ")}</span>
+                  <span className="text-sm text-neutral-400">{[e.id_empleado, e.puesto, e.servicio].filter(Boolean).join(" · ")}</span>
                 </button>
               </li>
             ))}
             {!resultados?.length && (
-              <li className="px-3 py-3 text-sm text-neutral-500">
+              <li className="px-3 py-3 text-sm text-neutral-400">
                 {!resultados ? "Buscando…" : errorBusqueda ? "No se pudo buscar. Intenta de nuevo." : "Sin colaboradores activos con ese dato"}
               </li>
             )}
@@ -150,18 +150,18 @@ export function FormSolicitud({ inventario }: { inventario: Articulo[] }) {
 
   return (
     <section className="flex flex-col gap-4">
-      <div className="flex items-start justify-between gap-2 rounded-xl border border-neutral-200 bg-white p-4">
-        <div className="text-sm text-neutral-500">
-          <p className="text-lg font-semibold text-neutral-900">{empleado.nombre}</p>
+      <div className="flex items-start justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.03] p-4">
+        <div className="text-sm text-neutral-400">
+          <p className="text-lg font-semibold text-neutral-100">{empleado.nombre}</p>
           <p>{[empleado.id_empleado, empleado.puesto, empleado.servicio, empleado.cliente].filter(Boolean).join(" · ")}</p>
           {empleado.fecha_ingreso && <p>Ingreso: {empleado.fecha_ingreso.split("-").reverse().join("/")}</p>}
         </div>
-        <button onClick={() => { elegir(null); setSinTalla([]); }} disabled={enviando} aria-label="Cambiar colaborador" className="p-2 text-neutral-500"><X size={20} /></button>
+        <button onClick={() => { elegir(null); setSinTalla([]); }} disabled={enviando} aria-label="Cambiar colaborador" className="p-2 text-neutral-400"><X size={20} /></button>
       </div>
 
       <div className="flex flex-col gap-2">
         <p className="text-sm font-medium">Prendas</p>
-        {prendas.length === 0 && <p className="text-sm text-neutral-500">RH aún no registra prendas.</p>}
+        {prendas.length === 0 && <p className="text-sm text-neutral-400">RH aún no registra prendas.</p>}
         {prendas.map((prenda) => {
           const tallas = inventario.filter((i) => i.prenda === prenda);
           const renglon = items.find((r) => tallas.some((i) => i.sku === r.sku));
@@ -175,9 +175,9 @@ export function FormSolicitud({ inventario }: { inventario: Articulo[] }) {
             setItems(renglon ? items.map((r) => (r === renglon ? nuevo : r)) : [...items, nuevo]);
           };
           return (
-            <div key={prenda} className={`rounded-xl border bg-white p-3 ${marcada ? "border-emerald-600" : "border-neutral-200"}`}>
+            <div key={prenda} className={`rounded-xl border bg-white/[0.03] p-3 ${marcada ? "border-emerald-400" : "border-white/10"}`}>
               <label className="flex items-center gap-3 py-1">
-                <input type="checkbox" checked={marcada} disabled={enviando} className="size-5 accent-emerald-700"
+                <input type="checkbox" checked={marcada} disabled={enviando} className="size-5 accent-emerald-400"
                   onChange={() => (pendiente ? setSinTalla(sinTalla.filter((p) => p !== prenda)) : alternar(prenda))} />
                 <span className="capitalize">{prenda}</span>
               </label>
@@ -194,9 +194,9 @@ export function FormSolicitud({ inventario }: { inventario: Articulo[] }) {
                   </select>
                 </div>
               )}
-              {pendiente && <p className="mt-2 text-xs text-amber-700">No hay talla registrada que coincida; elígela.</p>}
+              {pendiente && <p className="mt-2 text-xs text-amber-300">No hay talla registrada que coincida; elígela.</p>}
               {articulo && renglon && articulo.libre < renglon.cantidad && (
-                <p className="mt-2 text-xs text-amber-700">Sin existencia suficiente: si RH autoriza, quedará en espera.</p>
+                <p className="mt-2 text-xs text-amber-300">Sin existencia suficiente: si RH autoriza, quedará en espera.</p>
               )}
             </div>
           );
@@ -204,14 +204,14 @@ export function FormSolicitud({ inventario }: { inventario: Articulo[] }) {
       </div>
 
       {alertas.length > 0 && (
-        <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+        <div className="rounded-lg bg-amber-400/10 p-3 text-sm text-amber-300">
           <p className="font-medium">RH tendrá que autorizar una excepción:</p>
           {alertas.map((a) => (
             <p key={a}>• {a.replace("LIMITE_ANUAL: ", "").replace("ARTICULO_6_MESES: ", "Mismo artículo en 6 meses: ")}</p>
           ))}
         </div>
       )}
-      {actual && !actual.alertas && <p className="text-sm text-amber-700">No se pudieron revisar las alertas; se revisarán al enviar.</p>}
+      {actual && !actual.alertas && <p className="text-sm text-amber-300">No se pudieron revisar las alertas; se revisarán al enviar.</p>}
 
       {items.length > 0 && (
         <label className="text-sm">
@@ -224,7 +224,7 @@ export function FormSolicitud({ inventario }: { inventario: Articulo[] }) {
       {aviso}
       <button onClick={enviar}
         disabled={enviando || !items.length || !actual || sinTalla.some((p) => !items.some((r) => inventario.find((i) => i.sku === r.sku)?.prenda === p)) || (pideJustificacion && !justificacion.trim())}
-        className="rounded-lg bg-emerald-700 px-4 py-4 font-medium text-white disabled:opacity-50">
+        className="rounded-lg bg-emerald-400 px-4 py-4 font-semibold text-neutral-950 disabled:opacity-50">
         {enviando ? "Enviando…" : items.length && !actual ? "Revisando…" : "Enviar a RH"}
       </button>
     </section>

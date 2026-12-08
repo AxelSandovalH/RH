@@ -38,28 +38,28 @@ export default async function InicioPage() {
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {indicadores.map(({ label, valor, icon: Icono, href }) => (
-          <Link key={label} href={href} className="rounded-xl border border-neutral-200 bg-white p-4 hover:border-emerald-300">
-            <Icono size={18} className="mb-2 text-emerald-700" />
-            <p className="text-3xl font-semibold tabular-nums">{valor}</p>
-            <p className="text-sm text-neutral-500">{label}</p>
+          <Link key={label} href={href} className="rounded-2xl border border-white/10 bg-white/[0.03] p-5 transition-colors hover:border-emerald-400/50">
+            <Icono size={18} className="mb-4 text-emerald-400" />
+            <p className="text-4xl font-semibold tracking-tight tabular-nums">{valor}</p>
+            <p className="text-sm text-neutral-400">{label}</p>
           </Link>
         ))}
       </div>
 
       <Tarjeta titulo="Últimas checadas">
         {recientes.data?.length ? (
-          <ul className="divide-y divide-neutral-100">
+          <ul className="divide-y divide-white/10">
             {recientes.data.map((c) => {
               const emp = c.empleados as unknown as { nombre: string } | null;
               const ubi = c.ubicaciones as unknown as { nombre: string } | null;
               return (
                 <li key={c.id} className="flex items-center justify-between py-2 text-sm">
                   <span>
-                    {emp?.nombre ?? "—"} <span className="text-neutral-400">· {ubi?.nombre ?? "—"}</span>
+                    {emp?.nombre ?? "—"} <span className="text-neutral-500">· {ubi?.nombre ?? "—"}</span>
                   </span>
                   <span className="flex items-center gap-2">
                     <Etiqueta color={c.tipo === "entrada" ? "verde" : "azul"}>{c.tipo === "entrada" ? "Entrada" : "Salida"}</Etiqueta>
-                    <span className="tabular-nums text-neutral-500">{fmtHora(c.fecha)}</span>
+                    <span className="tabular-nums text-neutral-400">{fmtHora(c.fecha)}</span>
                   </span>
                 </li>
               );

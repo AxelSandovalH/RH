@@ -8,10 +8,10 @@ export function BotonSolicitar({ modulo }: { modulo: string }) {
   return (
     <form action={accion}>
       <input type="hidden" name="modulo" value={modulo} />
-      <button disabled={enviando} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-60">
+      <button disabled={enviando} className="rounded-lg bg-emerald-400 px-4 py-2 text-sm font-semibold text-neutral-950 hover:bg-emerald-300 disabled:opacity-60">
         {enviando ? "Enviando…" : "Solicitar módulo"}
       </button>
-      {estado && !estado.ok && <p className="mt-2 text-xs text-red-600">{estado.mensaje}</p>}
+      {estado && !estado.ok && <p className="mt-2 text-xs text-red-400">{estado.mensaje}</p>}
     </form>
   );
 }

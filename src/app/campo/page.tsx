@@ -52,7 +52,7 @@ export default async function CampoPage() {
       />
       <Tarjeta titulo="Mis solicitudes" className="mt-6">
         {solicitudes.length ? (
-          <ul className="divide-y divide-neutral-100">
+          <ul className="divide-y divide-white/10">
             {solicitudes.map((s) => {
               const e = ESTATUS[s.estatus] ?? { texto: s.estatus, color: "gris" };
               return (
@@ -61,9 +61,9 @@ export default async function CampoPage() {
                     <p className="font-medium">{s.empleados?.nombre ?? `${s.id_empleado} (baja)`}</p>
                     <Etiqueta color={e.color}>{e.texto}</Etiqueta>
                   </div>
-                  <p className="text-neutral-600">{s.solicitud_items.map((i) => `${i.cantidad}× ${i.sku}`).join(", ")}</p>
-                  <p className="text-xs text-neutral-400">{fmtFecha(s.fecha_solicitud)}</p>
-                  {s.motivo_rechazo && <p className="mt-1 text-xs text-neutral-600">Motivo: {s.motivo_rechazo}</p>}
+                  <p className="text-neutral-400">{s.solicitud_items.map((i) => `${i.cantidad}× ${i.sku}`).join(", ")}</p>
+                  <p className="text-xs text-neutral-500">{fmtFecha(s.fecha_solicitud)}</p>
+                  {s.motivo_rechazo && <p className="mt-1 text-xs text-neutral-400">Motivo: {s.motivo_rechazo}</p>}
                 </li>
               );
             })}

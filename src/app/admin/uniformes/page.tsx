@@ -69,20 +69,20 @@ export default async function UniformesPage({ searchParams }: { searchParams: Pr
 
   return (
     <>
-      <Link href="/campo" className="float-right rounded-lg bg-emerald-700 px-4 py-2 text-sm font-medium text-white">Nueva solicitud</Link>
+      <Link href="/campo" className="float-right rounded-lg bg-emerald-400 px-4 py-2 text-sm font-semibold text-neutral-950 hover:bg-emerald-300">Nueva solicitud</Link>
       <Titulo descripcion="Solicitudes de los supervisores e inventario por prenda y talla">Uniformes y EPP</Titulo>
 
       <Tarjeta className="mb-4">
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-neutral-700">Solicitudes</h2>
+          <h2 className="text-sm font-semibold text-neutral-200">Solicitudes</h2>
           <div className="flex gap-1 text-xs">
             {[["abiertas", "Por atender"], ["todas", "Todas"]].map(([v, t]) => (
-              <a key={v} href={`?ver=${v}`} className={`rounded-full px-3 py-1 ${ver === v ? "bg-neutral-900 text-white" : "bg-neutral-100"}`}>{t}</a>
+              <a key={v} href={`?ver=${v}`} className={`rounded-full px-3 py-1 ${ver === v ? "bg-white/[0.06] text-neutral-950" : "bg-white/[0.06]"}`}>{t}</a>
             ))}
           </div>
         </div>
         {solicitudes.length ? (
-          <ul className="divide-y divide-neutral-100">
+          <ul className="divide-y divide-white/10">
             {solicitudes.map((s) => {
               const e = ESTATUS[s.estatus] ?? { texto: s.estatus, color: "gris" };
               return (
@@ -91,19 +91,19 @@ export default async function UniformesPage({ searchParams }: { searchParams: Pr
                     <p className="font-medium">
                       {s.empleados?.nombre ?? "—"} <Etiqueta color={e.color}>{e.texto}</Etiqueta>
                     </p>
-                    <p className="text-neutral-600">{s.solicitud_items.map((i) => `${i.cantidad}× ${i.sku}`).join(", ")}</p>
-                    <p className="text-xs text-neutral-400">
+                    <p className="text-neutral-400">{s.solicitud_items.map((i) => `${i.cantidad}× ${i.sku}`).join(", ")}</p>
+                    <p className="text-xs text-neutral-500">
                       {fmtFecha(s.fecha_solicitud)} · pidió {s.perfiles?.nombre ?? "—"}
                     </p>
                     {s.empleados?.estatus === "baja" && s.estatus === "surtida" && (
-                      <p className="mt-1 text-xs font-medium text-red-700">Causó baja: entrega sólo si ya recibió las prendas; si no, cancela.</p>
+                      <p className="mt-1 text-xs font-medium text-red-400">Causó baja: entrega sólo si ya recibió las prendas; si no, cancela.</p>
                     )}
                     {s.alertas.map((a) => (
-                      <p key={a} className="mt-1 text-xs text-amber-700">⚠ {a.replace("LIMITE_ANUAL: ", "").replace("ARTICULO_6_MESES: ", "Mismo artículo en 6 meses: ")}</p>
+                      <p key={a} className="mt-1 text-xs text-amber-300">⚠ {a.replace("LIMITE_ANUAL: ", "").replace("ARTICULO_6_MESES: ", "Mismo artículo en 6 meses: ")}</p>
                     ))}
-                    {s.motivo_excepcion && <p className="mt-1 text-xs text-neutral-500">Excepción: {s.motivo_excepcion}</p>}
-                    {s.motivo_rechazo && <p className="mt-1 text-xs text-neutral-500">Motivo: {s.motivo_rechazo}</p>}
-                    {s.justificacion && <p className="mt-1 text-xs text-red-700">Justificación: {s.justificacion}</p>}
+                    {s.motivo_excepcion && <p className="mt-1 text-xs text-neutral-400">Excepción: {s.motivo_excepcion}</p>}
+                    {s.motivo_rechazo && <p className="mt-1 text-xs text-neutral-400">Motivo: {s.motivo_rechazo}</p>}
+                    {s.justificacion && <p className="mt-1 text-xs text-red-400">Justificación: {s.justificacion}</p>}
                   </div>
                   <AccionesSolicitud id={s.id} estatus={s.estatus} conAlertas={s.alertas.length > 0} />
                 </li>
@@ -117,19 +117,19 @@ export default async function UniformesPage({ searchParams }: { searchParams: Pr
 
       {faltantes.size > 0 && (
         <Tarjeta titulo="Faltante por comprar para surtir la espera" className="mb-4">
-          <p className="text-sm text-neutral-600">{[...faltantes].map(([sku, n]) => `${n}× ${sku}`).join(", ")}</p>
+          <p className="text-sm text-neutral-400">{[...faltantes].map(([sku, n]) => `${n}× ${sku}`).join(", ")}</p>
         </Tarjeta>
       )}
 
       <Tarjeta>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-sm font-semibold text-neutral-700">Inventario</h2>
+          <h2 className="text-sm font-semibold text-neutral-200">Inventario</h2>
           <FormPrenda />
         </div>
         {inventario.length ? (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="text-left text-neutral-500">
+              <thead className="text-left text-neutral-400">
                 <tr>
                   <th className="py-1 font-medium">SKU</th>
                   <th className="py-1 font-medium">Prenda</th>
@@ -141,20 +141,20 @@ export default async function UniformesPage({ searchParams }: { searchParams: Pr
                   <th className="py-1 text-right font-medium">Entrada / ajuste</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-neutral-100">
+              <tbody className="divide-y divide-white/10">
                 {inventario.map((i) => (
                   <tr key={i.sku}>
-                    <td className="py-2 text-neutral-500">{i.sku}</td>
+                    <td className="py-2 text-neutral-400">{i.sku}</td>
                     <td className="py-2 capitalize">{i.prenda}</td>
                     <td className="py-2">{i.talla}</td>
                     <td className="py-2 text-right tabular-nums">{i.cantidad_disponible}</td>
-                    <td className="py-2 text-right tabular-nums text-neutral-500">{i.cantidad_apartada}</td>
+                    <td className="py-2 text-right tabular-nums text-neutral-400">{i.cantidad_apartada}</td>
                     <td className="py-2 text-right tabular-nums">
                       {i.cantidad_disponible - i.cantidad_apartada <= i.stock_minimo
                         ? <Etiqueta color="rojo">{i.cantidad_disponible - i.cantidad_apartada}</Etiqueta>
                         : i.cantidad_disponible - i.cantidad_apartada}
                     </td>
-                    <td className="py-2 text-right tabular-nums text-neutral-500">{i.stock_minimo}</td>
+                    <td className="py-2 text-right tabular-nums text-neutral-400">{i.stock_minimo}</td>
                     <td className="py-2"><FormMovimiento sku={i.sku} /></td>
                   </tr>
                 ))}

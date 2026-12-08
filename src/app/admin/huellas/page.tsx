@@ -41,7 +41,7 @@ export default async function HuellasPage() {
         ) : (
           <Vacio>No hay checadores dados de alta.</Vacio>
         )}
-        <p className="mt-3 text-xs text-neutral-500">
+        <p className="mt-3 text-xs text-neutral-400">
           El checador debe tener el lector conectado. Si la persona va a checar en varios checadores, regístrala en cada uno.
         </p>
       </Tarjeta>
@@ -49,23 +49,23 @@ export default async function HuellasPage() {
       <div className="grid gap-4 lg:grid-cols-2">
         {dispositivos.map((d) => (
           <Tarjeta key={d.id} titulo={`${d.nombre} · ${d.ubicaciones?.nombre ?? "—"}`}>
-            <form action={cambiarGps} className="mb-3 flex items-center justify-between gap-2 text-xs text-neutral-500">
+            <form action={cambiarGps} className="mb-3 flex items-center justify-between gap-2 text-xs text-neutral-400">
               <input type="hidden" name="id" value={d.id} />
               <input type="hidden" name="requiere_gps" value={d.requiere_gps ? "0" : "1"} />
               <span>{d.requiere_gps ? "Valida ubicación por GPS (celular)" : "Kiosko fijo: no valida GPS"}</span>
-              <button className="underline hover:text-neutral-900">{d.requiere_gps ? "Marcar como kiosko fijo" : "Volver a pedir GPS"}</button>
+              <button className="underline hover:text-white">{d.requiere_gps ? "Marcar como kiosko fijo" : "Volver a pedir GPS"}</button>
             </form>
             {d.huellas.length ? (
-              <ul className="divide-y divide-neutral-100 text-sm">
+              <ul className="divide-y divide-white/10 text-sm">
                 {[...d.huellas].sort((a, b) => a.slot - b.slot).map((h) => (
                   <li key={h.id} className="flex items-center justify-between py-2">
                     <span>
-                      <span className="mr-2 tabular-nums text-neutral-400">#{h.slot}</span>
+                      <span className="mr-2 tabular-nums text-neutral-500">#{h.slot}</span>
                       {h.empleados?.nombre ?? "—"}
                     </span>
                     <form action={quitarHuella}>
                       <input type="hidden" name="id" value={h.id} />
-                      <button className="text-xs text-neutral-500 hover:text-red-600">Quitar</button>
+                      <button className="text-xs text-neutral-400 hover:text-red-400">Quitar</button>
                     </form>
                   </li>
                 ))}
@@ -79,18 +79,18 @@ export default async function HuellasPage() {
 
       <Tarjeta titulo="Solicitudes recientes" className="mt-4">
         {solicitudes.length ? (
-          <ul className="divide-y divide-neutral-100 text-sm">
+          <ul className="divide-y divide-white/10 text-sm">
             {solicitudes.map((s) => {
               const e = ESTADO[s.estado] ?? { texto: s.estado, color: "gris" };
               return (
                 <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                   <span>
-                    {s.empleados?.nombre ?? "—"} <span className="text-neutral-400">· {s.dispositivos?.nombre ?? "—"}</span>
-                    {s.mensaje && s.estado === "fallido" && <span className="block text-xs text-red-600">{s.mensaje}</span>}
+                    {s.empleados?.nombre ?? "—"} <span className="text-neutral-500">· {s.dispositivos?.nombre ?? "—"}</span>
+                    {s.mensaje && s.estado === "fallido" && <span className="block text-xs text-red-400">{s.mensaje}</span>}
                   </span>
                   <span className="flex items-center gap-2">
                     <Etiqueta color={e.color}>{e.texto}</Etiqueta>
-                    <span className="text-xs tabular-nums text-neutral-500">{fmtFecha(s.created_at)} {fmtHora(s.created_at)}</span>
+                    <span className="text-xs tabular-nums text-neutral-400">{fmtFecha(s.created_at)} {fmtHora(s.created_at)}</span>
                   </span>
                 </li>
               );

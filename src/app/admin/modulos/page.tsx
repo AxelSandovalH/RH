@@ -27,10 +27,10 @@ export default async function ModulosPage() {
                   : mios.includes(m.clave) ? <Etiqueta color="verde">Activo</Etiqueta>
                   : pendientes.has(m.clave) ? <Etiqueta color="ambar">Solicitado</Etiqueta> : null}
               </div>
-              <p className="mb-4 text-sm text-neutral-600">{m.descripcion}</p>
+              <p className="mb-4 text-sm text-neutral-400">{m.descripcion}</p>
               {!mios.includes(m.clave) && !pendientes.has(m.clave) &&
                 (perfil.rol === "admin" ? <BotonSolicitar modulo={m.clave} />
-                  : <p className="text-xs text-neutral-500">Un administrador de tu empresa puede solicitarlo.</p>)}
+                  : <p className="text-xs text-neutral-400">Un administrador de tu empresa puede solicitarlo.</p>)}
             </Tarjeta>
           ))}
         </div>

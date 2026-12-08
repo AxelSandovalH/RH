@@ -92,25 +92,25 @@ export function RegistroRostros() {
           value={filtro}
           onChange={(e) => setFiltro(e.target.value)}
           placeholder="Buscar por nombre o número"
-          className="rounded-lg border border-neutral-300 px-3 py-2"
+          className="rounded-lg border border-white/15 px-3 py-2"
         />
-        <ul className="max-h-96 divide-y overflow-y-auto rounded-lg border border-neutral-200">
+        <ul className="max-h-96 divide-y overflow-y-auto rounded-lg border border-white/10">
           {visibles.map((e) => (
             <li key={e.id_empleado}>
               <button
                 onClick={() => setElegido(e)}
-                className={`flex w-full justify-between px-3 py-2 text-left text-sm hover:bg-neutral-50 ${
-                  elegido?.id_empleado === e.id_empleado ? "bg-neutral-100 font-medium" : ""
+                className={`flex w-full justify-between px-3 py-2 text-left text-sm hover:bg-white/[0.03] ${
+                  elegido?.id_empleado === e.id_empleado ? "bg-white/[0.06] font-medium" : ""
                 }`}
               >
                 <span>{e.nombre}</span>
-                <span className={e.muestras ? "text-emerald-600" : "text-neutral-400"}>
+                <span className={e.muestras ? "text-emerald-400" : "text-neutral-500"}>
                   {e.muestras ? `${e.muestras} muestra${e.muestras > 1 ? "s" : ""}` : "sin rostro"}
                 </span>
               </button>
             </li>
           ))}
-          {visibles.length === 0 && <li className="px-3 py-2 text-sm text-neutral-400">Sin empleados</li>}
+          {visibles.length === 0 && <li className="px-3 py-2 text-sm text-neutral-500">Sin empleados</li>}
         </ul>
       </div>
 
@@ -121,11 +121,11 @@ export function RegistroRostros() {
         <button
           onClick={capturar}
           disabled={!listo || !elegido || ocupado}
-          className="rounded-lg bg-neutral-900 px-4 py-3 font-medium text-white disabled:opacity-50"
+          className="rounded-lg bg-white/[0.06] px-4 py-3 font-semibold text-neutral-950 disabled:opacity-50"
         >
           {!listo ? "Cargando cámara…" : ocupado ? "Guardando…" : elegido ? `Capturar rostro de ${elegido.nombre}` : "Elige un empleado"}
         </button>
-        {mensaje && <p className="text-sm text-neutral-600">{mensaje}</p>}
+        {mensaje && <p className="text-sm text-neutral-400">{mensaje}</p>}
       </div>
     </div>
   );

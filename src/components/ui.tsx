@@ -2,32 +2,32 @@
 
 export function Titulo({ children, descripcion }: { children: React.ReactNode; descripcion?: string }) {
   return (
-    <div className="mb-6">
-      <h1 className="text-2xl font-semibold">{children}</h1>
-      {descripcion && <p className="mt-1 text-sm text-neutral-500">{descripcion}</p>}
+    <div className="mb-8">
+      <h1 className="text-3xl font-semibold tracking-tight text-balance md:text-4xl">{children}</h1>
+      {descripcion && <p className="mt-2 text-sm text-neutral-400">{descripcion}</p>}
     </div>
   );
 }
 
 export function Tarjeta({ titulo, children, className = "" }: { titulo?: string; children: React.ReactNode; className?: string }) {
   return (
-    <section className={`rounded-xl border border-neutral-200 bg-white p-4 ${className}`}>
-      {titulo && <h2 className="mb-3 text-sm font-semibold text-neutral-700">{titulo}</h2>}
+    <section className={`rounded-2xl border border-white/10 bg-white/[0.03] p-5 ${className}`}>
+      {titulo && <h2 className="mb-4 font-mono text-xs tracking-[0.2em] text-emerald-400 uppercase">{titulo}</h2>}
       {children}
     </section>
   );
 }
 
 export function Vacio({ children }: { children: React.ReactNode }) {
-  return <p className="py-6 text-center text-sm text-neutral-400">{children}</p>;
+  return <p className="py-6 text-center text-sm text-neutral-500">{children}</p>;
 }
 
 const COLORES: Record<string, string> = {
-  verde: "bg-emerald-50 text-emerald-700",
-  azul: "bg-sky-50 text-sky-700",
-  ambar: "bg-amber-50 text-amber-700",
-  rojo: "bg-red-50 text-red-700",
-  gris: "bg-neutral-100 text-neutral-600",
+  verde: "bg-emerald-400/10 text-emerald-400",
+  azul: "bg-sky-400/10 text-sky-300",
+  ambar: "bg-amber-400/10 text-amber-300",
+  rojo: "bg-red-500/10 text-red-400",
+  gris: "bg-white/[0.06] text-neutral-400",
 };
 
 export function Etiqueta({ color = "gris", children }: { color?: keyof typeof COLORES | string; children: React.ReactNode }) {

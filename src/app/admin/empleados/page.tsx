@@ -25,19 +25,19 @@ export default async function EmpleadosPage({ searchParams }: { searchParams: Pr
       </div>
 
       <form className="mb-4 flex flex-wrap gap-2">
-        <input name="q" defaultValue={q} placeholder="Buscar por nombre, número o servicio" className="min-w-0 flex-1 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm" />
-        <select name="ver" defaultValue={ver} className="rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm">
+        <input name="q" defaultValue={q} placeholder="Buscar por nombre, número o servicio" className="min-w-0 flex-1 rounded-lg border border-white/15 bg-white/[0.03] px-3 py-2 text-sm" />
+        <select name="ver" defaultValue={ver} className="rounded-lg border border-white/15 bg-white/[0.03] px-3 py-2 text-sm">
           <option value="activo">Activos</option>
           <option value="baja">Bajas</option>
           <option value="todos">Todos</option>
         </select>
-        <button className="rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm">Buscar</button>
+        <button className="rounded-lg border border-white/15 bg-white/[0.03] px-4 py-2 text-sm">Buscar</button>
       </form>
 
       <Tarjeta className="overflow-x-auto p-0">
         {empleados?.length ? (
           <table className="w-full text-sm">
-            <thead className="border-b border-neutral-200 text-left text-neutral-500">
+            <thead className="border-b border-white/10 text-left text-neutral-400">
               <tr>
                 <th className="px-4 py-2 font-medium">No.</th>
                 <th className="px-4 py-2 font-medium">Nombre</th>
@@ -47,17 +47,17 @@ export default async function EmpleadosPage({ searchParams }: { searchParams: Pr
                 <th className="px-4 py-2 font-medium"></th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-neutral-100">
+            <tbody className="divide-y divide-white/10">
               {empleados.map((e) => {
                 const muestras = (e.rostros as unknown as { count: number }[])?.[0]?.count ?? 0;
                 return (
                   <tr key={e.id_empleado}>
-                    <td className="px-4 py-2 tabular-nums text-neutral-500">{e.id_empleado}</td>
+                    <td className="px-4 py-2 tabular-nums text-neutral-400">{e.id_empleado}</td>
                     <td className="px-4 py-2 font-medium">
                       {e.nombre} {e.estatus === "baja" && <Etiqueta color="rojo">Baja</Etiqueta>}
                     </td>
-                    <td className="px-4 py-2 text-neutral-600">{[e.puesto, e.servicio].filter(Boolean).join(" · ") || "—"}</td>
-                    <td className="px-4 py-2 text-neutral-600">
+                    <td className="px-4 py-2 text-neutral-400">{[e.puesto, e.servicio].filter(Boolean).join(" · ") || "—"}</td>
+                    <td className="px-4 py-2 text-neutral-400">
                       {[e.talla_camisa, e.talla_pantalon, e.talla_calzado].map((t) => t ?? "—").join(" / ")}
                     </td>
                     <td className="px-4 py-2">
@@ -67,7 +67,7 @@ export default async function EmpleadosPage({ searchParams }: { searchParams: Pr
                       <form action={cambiarEstatus}>
                         <input type="hidden" name="id_empleado" value={e.id_empleado} />
                         <input type="hidden" name="estatus" value={e.estatus === "activo" ? "baja" : "activo"} />
-                        <button className="text-xs text-neutral-500 hover:text-neutral-900">
+                        <button className="text-xs text-neutral-400 hover:text-white">
                           {e.estatus === "activo" ? "Dar de baja" : "Reactivar"}
                         </button>
                       </form>
