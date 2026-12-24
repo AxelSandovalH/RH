@@ -2,13 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Bell, CalendarClock, CalendarDays, Clock, FlaskConical, UserRound, X } from "lucide-react";
-import { YO, useTienda, verIngreso, verNotificaciones, type Destino } from "@/lib/prototipo/tienda";
+import { useTienda, verIngreso, verNotificaciones, type Destino, type Estado } from "@/lib/prototipo/tienda";
 import { Avisos } from "./avisos";
 import { Controles } from "./controles";
 import { DetalleDia, Historial } from "./historial";
 import { PrimerIngreso } from "./primer-ingreso";
 import { Horario } from "./horario";
 import { Hoy } from "./hoy";
+import { MisDocumentos } from "./mis-documentos";
 import { MisDatos } from "./mis-datos";
 import { Hoja } from "./piezas";
 
@@ -24,6 +25,10 @@ const SECCIONES = [
 /** `salida`: enlace para volver al panel de RH mientras es prototipo. */
 export function VistaTrabajador({ salida }: { salida?: React.ReactNode }) {
   const e = useTienda();
+  return <App key={e.yo} e={e} salida={salida} />; // cada trabajador empieza de cero
+}
+
+function App({ e, salida }: { e: Estado; salida?: React.ReactNode }) {
   const [pantalla, setPantalla] = useState<Pantalla>("hoy");
   const [controles, setControles] = useState(false);
 
@@ -33,11 +38,11 @@ export function VistaTrabajador({ salida }: { salida?: React.ReactNode }) {
     raiz.current?.parentElement?.scrollTo(0, 0);
   }, [pantalla, e.ingreso]);
 
-  const mias = e.notificaciones.filter((n) => n.emp === YO && !n.vista);
+  const mias = e.notificaciones.filter((n) => n.emp === e.yo && !n.vista);
   const nueva = mias.at(-1);
-  const sinLeer = mias.length + e.avisos.filter((a) => !a.retirado && !a.leidos.includes(YO)).length;
-  const abrir = (d: Pantalla) => { verNotificaciones(YO); setPantalla(d); };
-  const seccion = pantalla.startsWith("dia:") ? "historial" : pantalla === "avisos" ? "hoy" : pantalla;
+  const sinLeer = mias.length + e.avisos.filter((a) => !a.retirado && !a.leidos.includes(e.yo)).length;
+  const abrir = (d: Pantalla) => { verNotificaciones(e.yo); setPantalla(d); };
+  const seccion = pantalla.startsWith("dia:") ? "historial" : pantalla === "avisos" ? "hoy" : pantalla === "documentos" ? "datos" : pantalla;
 
   return (
     <div ref={raiz} className="mx-auto max-w-lg">
@@ -58,7 +63,8 @@ export function VistaTrabajador({ salida }: { salida?: React.ReactNode }) {
         {pantalla === "historial" && <Historial e={e} ir={setPantalla} />}
         {pantalla === "horario" && <Horario e={e} />}
         {pantalla === "avisos" && <Avisos e={e} ir={setPantalla} />}
-        {pantalla === "datos" && <MisDatos e={e} />}
+        {pantalla === "datos" && <MisDatos e={e} ir={setPantalla} />}
+        {pantalla === "documentos" && <MisDocumentos e={e} ir={setPantalla} />}
         {pantalla.startsWith("dia:") && <DetalleDia key={pantalla} e={e} fecha={pantalla.slice(4)} ir={setPantalla} />}
       </div>
 
@@ -68,7 +74,7 @@ export function VistaTrabajador({ salida }: { salida?: React.ReactNode }) {
             <span className="block text-sm text-neutral-400">Notificación de Xayac{mias.length > 1 && ` (${mias.length})`}</span>
             <span className="block">{nueva.texto}</span>
           </button>
-          <button type="button" onClick={() => verNotificaciones(YO)} aria-label="Descartar notificación" className="-m-1 flex size-11 shrink-0 cursor-pointer items-center justify-center text-neutral-400"><X size={20} aria-hidden /></button>
+          <button type="button" onClick={() => verNotificaciones(e.yo)} aria-label="Descartar notificación" className="-m-1 flex size-11 shrink-0 cursor-pointer items-center justify-center text-neutral-400"><X size={20} aria-hidden /></button>
         </div>
       )}
 

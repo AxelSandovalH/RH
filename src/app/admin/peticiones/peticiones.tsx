@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { VerDocumento } from "@/app/admin/personal/ver-documento";
 import { Etiqueta, Vacio } from "@/components/ui";
-import { TEXTO_MARCA, enJornada, marcaVigente, nombreDe, resolver, resumenDia, turnoDe, useTienda, type Ajustes, type Estado, type Peticion, type TipoMarca } from "@/lib/prototipo/tienda";
+import { TEXTO_MARCA, TIPOS_DOC, enJornada, marcaVigente, nombreDe, resolver, resumenDia, turnoDe, useTienda, type Ajustes, type Estado, type Peticion, type TipoMarca } from "@/lib/prototipo/tienda";
 import { aCampo, deCampo, duracion, fechaLarga, hora, momento } from "@/lib/prototipo/tiempo";
 
-const TIPOS: Record<Peticion["tipo"], string> = { correccion: "Corrección", zona: "Fuera de zona", justificante: "Justificante" };
+const TIPOS: Record<Peticion["tipo"], string> = { correccion: "Corrección", zona: "Fuera de zona", justificante: "Justificante", documento: "Documento" };
 const COLOR = { pendiente: "ambar", aprobada: "verde", rechazada: "rojo" };
 const TEXTO = { pendiente: "Pendiente", aprobada: "Aprobada", rechazada: "Rechazada" };
 
@@ -59,10 +60,11 @@ function Tarjeta({ e, p }: { e: Estado; p: Peticion }) {
   const descanso = j.descansos.map((d) => ({ ini: p.marca === "ini_descanso" ? ajustes.ini_descanso ?? d.ini : d.ini, fin: p.marca === "fin_descanso" ? ajustes.fin_descanso ?? d.fin : d.fin }));
   const totalDia = ajustes.entrada === undefined || ajustes.salida === undefined ? null : Math.max(0, ajustes.salida - ajustes.entrada - descanso.reduce((t, d) => t + (d.fin ?? ajustes.salida!) - d.ini, 0));
   const guardar = () => resolver(p.id, true, respuesta.trim(), ajustes);
-  const datos: [string, string][] = [["Día", fechaLarga(p.fecha)], ["Su turno", turno ? `${hora(turno.ini)} a ${hora(turno.fin)}, ${turno.lugar}` : "Sin turno ese día"]];
+  const doc = e.documentos.find((d) => d.id === p.docId);
+  const datos: [string, string][] = doc ? [["Archivo", doc.nombre]] : [["Día", fechaLarga(p.fecha)], ["Su turno", turno ? `${hora(turno.ini)} a ${hora(turno.fin)}, ${turno.lugar}` : "Sin turno ese día"]];
   if (p.tipo === "correccion" && p.estado === "pendiente") datos.push(["Registro actual", actual && actual.id !== p.marcaId ? hora(actual.min) : "Sin registro"]);
   if (p.tipo === "zona" && nota) datos.push(["Ubicación", nota]);
-  datos.push(["Motivo", p.motivo]);
+  if (!doc) datos.push(["Motivo", p.motivo]);
 
   return (
     <li className="flex flex-col gap-4 rounded-2xl border border-white/10 bg-white/[0.03] p-5">
@@ -74,11 +76,12 @@ function Tarjeta({ e, p }: { e: Estado; p: Peticion }) {
         <Etiqueta color={COLOR[p.estado]}>{TEXTO[p.estado]}</Etiqueta>
       </div>
       <p className="text-xl font-semibold tracking-tight">
-        {p.tipo === "justificante" ? "Justificar la falta" : `${TEXTO_MARCA[p.marca!]} a las ${hora(p.min!)}`}
+        {doc ? TIPOS_DOC[doc.tipo] : p.tipo === "justificante" ? "Justificar la falta" : `${TEXTO_MARCA[p.marca!]} a las ${hora(p.min!)}`}
       </p>
       <dl className="flex flex-col gap-1 text-sm">
         {datos.map(([que, valor]) => <div key={que} className="flex gap-3"><dt className="w-28 shrink-0 text-neutral-400">{que}</dt><dd className="min-w-0 break-words">{valor}</dd></div>)}
       </dl>
+      {doc && <VerDocumento e={e} d={doc} quien="RH" />}
       {p.archivo && (
         <div className="text-sm">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -114,7 +117,7 @@ function Tarjeta({ e, p }: { e: Estado; p: Peticion }) {
               </>
             ) : (
               <>
-                <button type="button" onClick={() => (p.tipo === "justificante" ? resolver(p.id, true, respuesta.trim()) : setAprobando(true))} className="min-h-11 cursor-pointer rounded-lg bg-emerald-400 px-5 text-sm font-semibold text-neutral-950 hover:bg-emerald-300">Aprobar</button>
+                <button type="button" onClick={() => (p.tipo === "justificante" || doc ? resolver(p.id, true, respuesta.trim()) : setAprobando(true))} className="min-h-11 cursor-pointer rounded-lg bg-emerald-400 px-5 text-sm font-semibold text-neutral-950 hover:bg-emerald-300">Aprobar</button>
                 <button type="button" onClick={rechazar} className="min-h-11 cursor-pointer rounded-lg border border-white/15 px-5 text-sm hover:bg-white/5">Rechazar</button>
               </>
             )}

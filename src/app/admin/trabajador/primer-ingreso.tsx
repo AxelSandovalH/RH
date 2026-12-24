@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Bell, CircleCheck, Clock, History, MapPin, MessageSquareWarning } from "lucide-react";
-import { EMPLEADOS, YO, invitacionVigente, ligarCelular, type Estado } from "@/lib/prototipo/tienda";
+import { invitacionVigente, ligarCelular, type Estado } from "@/lib/prototipo/tienda";
 import { BORDE, CAMPO, H1, VERDE } from "./piezas";
 
 const DOCUMENTOS = [
@@ -13,7 +13,7 @@ const PASOS = 4;
 
 /** Liga el celular al trabajador con el código que le manda RH. */
 export function PrimerIngreso({ e, terminar }: { e: Estado; terminar: () => void }) {
-  const invitacion = invitacionVigente(e, YO), yo = EMPLEADOS.find((x) => x.id === YO)!;
+  const invitacion = invitacionVigente(e, e.yo), yo = e.empleados.find((x) => x.id === e.yo)!;
   const [paso, setPaso] = useState(1);
   const [codigo, setCodigo] = useState(invitacion?.codigo ?? "");
   const [error, setError] = useState("");
@@ -85,7 +85,7 @@ export function PrimerIngreso({ e, terminar }: { e: Estado; terminar: () => void
           ))}
           <div className="mt-auto flex flex-col gap-2">
             {!permisos.includes("ubicacion") && <p className="text-center text-sm text-neutral-400">La ubicación es necesaria para checar.</p>}
-            <button type="button" disabled={!permisos.includes("ubicacion")} onClick={() => { ligarCelular(YO); setPaso(5); }} className={VERDE}>{permisos.includes("avisos") ? "Terminar" : "Terminar sin notificaciones"}</button>
+            <button type="button" disabled={!permisos.includes("ubicacion")} onClick={() => { ligarCelular(e.yo); setPaso(5); }} className={VERDE}>{permisos.includes("avisos") ? "Terminar" : "Terminar sin notificaciones"}</button>
           </div>
         </div>
       )}

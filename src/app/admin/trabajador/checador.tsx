@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { CircleCheck, CloudOff, MapPin, MapPinOff, Moon } from "lucide-react";
-import { TEXTO_MARCA, cambiarSalidaPedida, checar, enJornada, esNocturno, jornadaActual, turnoDe, resumenDia, type Estado, type Peticion, type TipoMarca, YO } from "@/lib/prototipo/tienda";
+import { empleadoDe, TEXTO_MARCA, cambiarSalidaPedida, checar, enJornada, esNocturno, jornadaActual, turnoDe, resumenDia, type Estado, type Peticion, type TipoMarca } from "@/lib/prototipo/tienda";
 import { aCampo, deCampo, duracion, hora } from "@/lib/prototipo/tiempo";
 import { BORDE, CAMPO, Hoja, VERDE } from "./piezas";
 
@@ -11,7 +11,7 @@ const VERBO: Record<TipoMarca, string> = { entrada: "Checar entrada", ini_descan
 /** Estado del turno y los botones que tocan según el momento. */
 export function Checador({ e, ajustar, setAjustar }: { e: Estado; ajustar: boolean; setAjustar: (v: boolean) => void }) {
   const [accion, setAccion] = useState<TipoMarca | null>(null);
-  const { fecha: hoy, min: ahora } = jornadaActual(e, YO), r = resumenDia(e, YO, hoy), { entrada, salida, descansos } = r.j;
+  const { fecha: hoy, min: ahora } = jornadaActual(e, e.yo), r = resumenDia(e, e.yo, hoy), { entrada, salida, descansos } = r.j;
   const enDescanso = descansos.at(-1)?.fin === undefined ? descansos.at(-1) : undefined;
   const sinEnviar = r.j.marcas.some((m) => m.sinEnviar);
   const revisar = r.j.marcas.some((m) => m.estado === "por_revisar");
@@ -95,7 +95,7 @@ export function Checador({ e, ajustar, setAjustar }: { e: Estado; ajustar: boole
 function OtraHora({ e, p, entrada, ahora, cerrar }: { e: Estado; p: Peticion; entrada: number; ahora: number; cerrar: () => void }) {
   const [cuando, setCuando] = useState(aCampo(p.min!));
   const [motivo, setMotivo] = useState(p.motivo);
-  const min = cuando ? enJornada(e, YO, p.fecha, deCampo(cuando)) : NaN, malo = !(min > entrada && min <= ahora);
+  const min = cuando ? enJornada(e, e.yo, p.fecha, deCampo(cuando)) : NaN, malo = !(min > entrada && min <= ahora);
   return (
     <Hoja titulo="¿A qué hora saliste?" cerrar={cerrar}>
       <form onSubmit={(ev) => { ev.preventDefault(); cambiarSalidaPedida(p.id, min, motivo.trim()); cerrar(); }} className="flex flex-col gap-4">
@@ -115,8 +115,8 @@ function OtraHora({ e, p, entrada, ahora, cerrar }: { e: Estado; p: Peticion; en
 function Confirmar({ e, tipo, cerrar }: { e: Estado; tipo: TipoMarca; cerrar: () => void }) {
   const [paso, setPaso] = useState<"confirmar" | "listo">("confirmar");
   const [motivo, setMotivo] = useState("");
-  const [{ fecha, min }] = useState(() => jornadaActual(e, YO));
-  const turno = turnoDe(e, YO, fecha), lugar = turno?.lugar ?? "Plaza Demo";
+  const [{ fecha, min }] = useState(() => jornadaActual(e, e.yo));
+  const turno = turnoDe(e, e.yo, fecha), lugar = turno?.lugar ?? empleadoDe(e, e.yo).lugar;
   const enZona = e.ubicacion === "en_zona";
 
   if (paso === "listo") {
@@ -152,7 +152,7 @@ function Confirmar({ e, tipo, cerrar }: { e: Estado; tipo: TipoMarca; cerrar: ()
           </label>
         </>
       )}
-      <button type="button" disabled={!enZona && !motivo.trim()} onClick={() => { checar(YO, tipo, motivo.trim()); setPaso("listo"); }} className={`${VERDE} min-h-14 text-lg`}>{enZona ? "Confirmar" : "Registrar para revisión"}</button>
+      <button type="button" disabled={!enZona && !motivo.trim()} onClick={() => { checar(e.yo, tipo, motivo.trim()); setPaso("listo"); }} className={`${VERDE} min-h-14 text-lg`}>{enZona ? "Confirmar" : "Registrar para revisión"}</button>
       <button type="button" onClick={cerrar} className={BORDE}>Cancelar</button>
     </Hoja>
   );

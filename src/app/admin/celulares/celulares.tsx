@@ -2,22 +2,22 @@
 
 import { useState } from "react";
 import { Etiqueta } from "@/components/ui";
-import { EMPLEADOS, celularActivo, invitacionVigente, invitar, nombreDe, quitarCelular, useTienda, type Estado } from "@/lib/prototipo/tienda";
+import { celularActivo, invitacionVigente, invitar, nombreDe, quitarCelular, useTienda, type Estado } from "@/lib/prototipo/tienda";
 import { momento } from "@/lib/prototipo/tiempo";
 
-const BOTON = "min-h-11 cursor-pointer rounded-lg px-4 text-sm";
-const VERDE = `${BOTON} bg-emerald-400 font-semibold text-neutral-950 hover:bg-emerald-300`;
-const BORDE = `${BOTON} border border-white/15 hover:bg-white/5`;
+export const BOTON = "min-h-11 cursor-pointer rounded-lg px-4 text-sm";
+export const VERDE = `${BOTON} bg-emerald-400 font-semibold text-neutral-950 hover:bg-emerald-300`;
+export const BORDE = `${BOTON} border border-white/15 hover:bg-white/5`;
 
 export function Celulares() {
   const e = useTienda();
   const [ver, setVer] = useState<"todos" | "faltan">("todos");
   const [abierto, setAbierto] = useState<string | null>(null);
-  const faltan = EMPLEADOS.filter((x) => !celularActivo(e.accesos[x.id])), lista = ver === "faltan" ? faltan : EMPLEADOS;
+  const faltan = e.empleados.filter((x) => !celularActivo(e.accesos[x.id])), lista = ver === "faltan" ? faltan : e.empleados;
   return (
     <>
       <div className="mb-4 flex gap-2">
-        {([["todos", `Todos (${EMPLEADOS.length})`], ["faltan", `Sin celular (${faltan.length})`]] as const).map(([v, t]) => (
+        {([["todos", `Todos (${e.empleados.length})`], ["faltan", `Sin celular (${faltan.length})`]] as const).map(([v, t]) => (
           <button key={v} type="button" aria-pressed={ver === v} onClick={() => setVer(v)} className={`min-h-11 cursor-pointer rounded-lg px-4 text-sm font-medium ${ver === v ? "bg-emerald-400/10 text-emerald-400" : "text-neutral-400 hover:bg-white/5"}`}>{t}</button>
         ))}
       </div>
@@ -69,7 +69,7 @@ function Persona({ e, emp, abierto, abrir }: { e: Estado; emp: string; abierto: 
   );
 }
 
-function Codigo({ emp, codigo, vence, cambio }: { emp: string; codigo: string; vence: number; cambio: boolean }) {
+export function Codigo({ emp, codigo, vence, cambio }: { emp: string; codigo: string; vence: number; cambio: boolean }) {
   const [estado, setEstado] = useState("");
   const mensaje = `Hola ${nombreDe(emp).split(" ")[0]}, para registrar tu entrada y salida abre xayac.com en tu celular y escribe este código: ${codigo}. Vence el ${momento(vence)} No lo compartas.`;
   const copiar = async () => {

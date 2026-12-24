@@ -3,16 +3,16 @@
 import { useEffect } from "react";
 import { ChevronLeft } from "lucide-react";
 import { Etiqueta } from "@/components/ui";
-import { YO, leerAviso, verNotificaciones, type Estado } from "@/lib/prototipo/tienda";
+import { leerAviso, verNotificaciones, type Estado } from "@/lib/prototipo/tienda";
 import { momento } from "@/lib/prototipo/tiempo";
 import { H1, type Ir } from "./piezas";
 
 export function Avisos({ e, ir }: { e: Estado; ir: Ir }) {
   useEffect(() => {
-    verNotificaciones(YO);
-  }, []);
+    verNotificaciones(e.yo);
+  }, [e.yo]);
   const avisos = e.avisos.filter((a) => !a.retirado).sort((a, b) => b.creado - a.creado);
-  const notis = e.notificaciones.filter((n) => n.emp === YO).sort((a, b) => b.t - a.t || b.id - a.id).slice(0, 20);
+  const notis = e.notificaciones.filter((n) => n.emp === e.yo).sort((a, b) => b.t - a.t || b.id - a.id).slice(0, 20);
   return (
     <>
       <button type="button" onClick={() => ir("hoy")} className="flex min-h-11 cursor-pointer items-center gap-2 self-start text-neutral-300"><ChevronLeft size={20} aria-hidden /> Hoy</button>
@@ -25,7 +25,7 @@ export function Avisos({ e, ir }: { e: Estado; ir: Ir }) {
             <p className="mt-1 text-sm break-words text-neutral-300">{a.texto}</p>
             <div className="mt-2 flex min-h-11 items-center justify-between gap-3 text-sm text-neutral-400">
               {momento(a.creado)}
-              {a.leidos.includes(YO) ? <span>Leído</span> : <button type="button" onClick={() => leerAviso(YO, a.id)} className="min-h-11 cursor-pointer rounded-xl bg-sky-300 px-4 font-semibold text-neutral-950">Enterado</button>}
+              {a.leidos.includes(e.yo) ? <span>Leído</span> : <button type="button" onClick={() => leerAviso(e.yo, a.id)} className="min-h-11 cursor-pointer rounded-xl bg-sky-300 px-4 font-semibold text-neutral-950">Enterado</button>}
             </div>
           </article>
         ))}

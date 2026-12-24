@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Moon } from "lucide-react";
 import { Etiqueta, Tarjeta, Vacio } from "@/components/ui";
-import { EMPLEADOS, LUGARES, TOPE_SEMANAL, copiarAnterior, esNocturno, guardarBorrador, minutosTurno, nombreDe, publicarSemana, useTienda, type Estado, type Turno } from "@/lib/prototipo/tienda";
+import { LUGARES, TOPE_SEMANAL, copiarAnterior, esNocturno, guardarBorrador, minutosTurno, nombreDe, publicarSemana, useTienda, type Estado, type Turno } from "@/lib/prototipo/tienda";
 import { DIA, aCampo, deCampo, diaCorto, duracion, fechaDe, hora, lunesDe, momento, numDia, rangoSemana, semanaDe, sumaDias } from "@/lib/prototipo/tiempo";
 
 const BOTON = "min-h-11 cursor-pointer rounded-lg px-4 text-sm disabled:cursor-default disabled:opacity-40";
@@ -23,7 +23,7 @@ export function Horarios() {
       <label className="mb-4 flex flex-wrap items-center gap-3 text-sm text-neutral-400">Ver
         <select value={quien} onChange={(ev) => setQuien(ev.target.value)} className="min-h-11 rounded-lg border border-white/15 bg-[#111] px-3 text-neutral-100">
           <option value="todos">Todo el equipo, por semana</option>
-          {EMPLEADOS.map((x) => <option key={x.id} value={x.id}>Historial de {x.nombre}</option>)}
+          {e.empleados.map((x) => <option key={x.id} value={x.id}>Historial de {x.nombre}</option>)}
         </select>
       </label>
       {quien === "todos" ? <Semana e={e} /> : <HistorialPersona e={e} emp={quien} />}
@@ -37,8 +37,8 @@ function Semana({ e }: { e: Estado }) {
   const [editando, setEditando] = useState<string | null>(null);
   const dias = semanaDe(lunes), pasada = lunes < actual;
   const primera = Object.keys(e.horarios.D001).sort()[0];
-  const cambios = EMPLEADOS.filter((x) => e.horarios[x.id][lunes]?.borrador).length;
-  const sinHorario = EMPLEADOS.filter((x) => { const s = e.horarios[x.id][lunes]; return !s?.dias && !s?.borrador; }).length;
+  const cambios = e.empleados.filter((x) => e.horarios[x.id][lunes]?.borrador).length;
+  const sinHorario = e.empleados.filter((x) => { const s = e.horarios[x.id][lunes]; return !s?.dias && !s?.borrador; }).length;
   const ir = (l: string) => { setLunes(l); setEditando(null); };
   const flecha = "flex size-11 cursor-pointer items-center justify-center rounded-lg border border-white/15 hover:bg-white/5 disabled:cursor-default disabled:opacity-35";
   return (
@@ -68,7 +68,7 @@ function Semana({ e }: { e: Estado }) {
             </tr>
           </thead>
           <tbody className="divide-y divide-white/10">
-            {EMPLEADOS.map((x) => {
+            {e.empleados.map((x) => {
               const s = e.horarios[x.id][lunes], t = s?.borrador ?? s?.dias;
               return (
                 <tr key={x.id} className={editando === x.id ? "bg-white/[0.05]" : ""}>

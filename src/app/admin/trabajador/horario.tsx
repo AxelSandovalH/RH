@@ -3,21 +3,21 @@
 import { useState } from "react";
 import { Moon } from "lucide-react";
 import { Etiqueta } from "@/components/ui";
-import { YO, esNocturno, minutosTurno, type Estado } from "@/lib/prototipo/tienda";
+import { esNocturno, minutosTurno, type Estado } from "@/lib/prototipo/tienda";
 import { diaCorto, duracion, fechaDe, hora, lunesDe, momento, numDia, semanaDe, sumaDias } from "@/lib/prototipo/tiempo";
 import { Semanas } from "./historial";
 import { H1 } from "./piezas";
 
 export function Horario({ e }: { e: Estado }) {
   const hoy = fechaDe(e.ahora), actual = lunesDe(hoy);
-  const semanas = Object.keys(e.horarios[YO]).filter((l) => e.horarios[YO][l].dias).sort();
-  const siguiente = sumaDias(actual, 7), ultima = semanas.at(-1)! > siguiente ? semanas.at(-1)! : siguiente;
+  const semanas = Object.keys(e.horarios[e.yo]).filter((l) => e.horarios[e.yo][l].dias).sort();
+  const siguiente = sumaDias(actual, 7), ultima = (semanas.at(-1) ?? "") > siguiente ? semanas.at(-1)! : siguiente;
   const [lunes, setLunes] = useState(actual);
-  const s = e.horarios[YO][lunes];
+  const s = e.horarios[e.yo][lunes];
   return (
     <>
       <h1 className={H1}>Mi horario</h1>
-      <Semanas lunes={lunes} cambiar={setLunes} desde={semanas[0]} hasta={ultima} />
+      <Semanas lunes={lunes} cambiar={setLunes} desde={semanas[0] ?? actual} hasta={ultima} />
       {s?.dias ? (
         <>
           <p className="text-neutral-400">{lunes < actual ? "Semana pasada, " : ""}{duracion(s.dias.reduce((t, d) => t + minutosTurno(d), 0))} de trabajo</p>

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, Paperclip } from "lucide-react";
 import { Etiqueta, Tarjeta } from "@/components/ui";
-import { DIAS_CORRECCION, INICIO_REGISTROS, TEXTO_MARCA, YO, enJornada, nombreDe, pedir, resumenDia, salidaPendiente, type Estado, type TipoMarca } from "@/lib/prototipo/tienda";
+import { DIAS_CORRECCION, INICIO_REGISTROS, TEXTO_MARCA, enJornada, nombreDe, pedir, resumenDia, salidaPendiente, type Estado, type TipoMarca } from "@/lib/prototipo/tienda";
 import { aCampo, deCampo, diaCorto, diasEntre, duracion, fechaDe, fechaLarga, hora, lunesDe, momento, numDia, rangoSemana, semanaDe, sumaDias } from "@/lib/prototipo/tiempo";
 import { descargar } from "@/lib/prototipo/descargar";
 import { csvHistorial, pdfHistorial } from "@/lib/prototipo/reporte";
@@ -26,11 +26,11 @@ export function Historial({ e, ir }: { e: Estado; ir: Ir }) {
   const [lunes, setLunes] = useState(actual);
   const [periodo, setPeriodo] = useState<"semana" | "todo">("semana");
   const [aviso, setAviso] = useState("Incluye horarios, descansos, horas extra y correcciones.");
-  const dias = semanaDe(lunes).filter((f) => f <= hoy).map((f) => resumenDia(e, YO, f)).filter((d) => d.estado !== "descanso");
+  const dias = semanaDe(lunes).filter((f) => f <= hoy).map((f) => resumenDia(e, e.yo, f)).filter((d) => d.estado !== "descanso");
   async function bajar(tipo: "pdf" | "csv") {
     const desde = periodo === "todo" ? INICIO_REGISTROS : lunes, fin = sumaDias(lunes, 6), hasta = periodo === "todo" || fin > hoy ? hoy : fin;
-    const archivo = (tipo === "pdf" ? pdfHistorial : csvHistorial)(e, YO, desde, hasta);
-    const listo = await descargar(archivo, `Historial ${nombreDe(YO)} ${desde} a ${hasta}.${tipo}`);
+    const archivo = (tipo === "pdf" ? pdfHistorial : csvHistorial)(e, e.yo, desde, hasta);
+    const listo = await descargar(archivo, `Historial ${nombreDe(e.yo)} ${desde} a ${hasta}.${tipo}`);
     setAviso(listo ? "Listo, busca el archivo en tus descargas." : "No se descargó el archivo. Intenta de nuevo.");
   }
   return (
@@ -40,7 +40,7 @@ export function Historial({ e, ir }: { e: Estado; ir: Ir }) {
       <Tarjeta><Horas ordinarias={dias.reduce((t, d) => t + d.ordinarias, 0)} extra={dias.reduce((t, d) => t + d.extra, 0)} /></Tarjeta>
       <ul className="divide-y divide-white/10">
         {dias.map((d) => {
-          const revision = e.peticiones.some((p) => p.emp === YO && p.fecha === d.fecha && p.estado === "pendiente");
+          const revision = e.peticiones.some((p) => p.emp === e.yo && p.tipo !== "documento" && p.fecha === d.fecha && p.estado === "pendiente");
           const est = ESTADO_DIA[d.estado];
           return (
             <li key={d.fecha}>
@@ -74,9 +74,9 @@ export function Historial({ e, ir }: { e: Estado; ir: Ir }) {
 }
 
 export function DetalleDia({ e, fecha, ir }: { e: Estado; fecha: string; ir: Ir }) {
-  const d = resumenDia(e, YO, fecha), hoy = fechaDe(e.ahora), est = ESTADO_DIA[d.estado];
-  const peticiones = e.peticiones.filter((p) => p.emp === YO && p.fecha === fecha).sort((a, b) => b.creada - a.creada);
-  const faltaSalida = salidaPendiente(e, YO)?.fecha === fecha && (fecha < hoy || salidaPendiente(e, YO)!.vencida);
+  const d = resumenDia(e, e.yo, fecha), hoy = fechaDe(e.ahora), est = ESTADO_DIA[d.estado];
+  const peticiones = e.peticiones.filter((p) => p.emp === e.yo && p.tipo !== "documento" && p.fecha === fecha).sort((a, b) => b.creada - a.creada);
+  const faltaSalida = salidaPendiente(e, e.yo)?.fecha === fecha && (fecha < hoy || salidaPendiente(e, e.yo)!.vencida);
   const [form, setForm] = useState<"correccion" | "justificante" | null>(faltaSalida ? "correccion" : null);
   const limite = sumaDias(fecha, DIAS_CORRECCION), aTiempo = diasEntre(fecha, hoy) <= DIAS_CORRECCION;
   const justificando = peticiones.some((p) => p.tipo === "justificante" && p.estado !== "rechazada");
@@ -100,7 +100,7 @@ export function DetalleDia({ e, fecha, ir }: { e: Estado; fecha: string; ir: Ir 
                 <li key={m.id} className={`flex items-center justify-between gap-3 py-3 ${fuera ? "text-neutral-500" : ""}`}>
                   <div>
                     <p className="font-medium">{TEXTO_MARCA[m.tipo]}</p>
-                    <p className="text-sm text-neutral-400">{m.estado === "reemplazada" ? "Original, se corrigió" : m.estado === "rechazada" ? "RH no la aceptó" : m.estado === "por_revisar" ? `Por revisar. ${m.nota ?? ""}` : m.corregida ? "Corregida por RH" : m.sinEnviar ? "Guardada, sin enviar" : m.nota ?? "Plaza Demo"}</p>
+                    <p className="text-sm text-neutral-400">{m.estado === "reemplazada" ? "Original, se corrigió" : m.estado === "rechazada" ? "RH no la aceptó" : m.estado === "por_revisar" ? `Por revisar. ${m.nota ?? ""}` : m.corregida ? "Corregida por RH" : m.sinEnviar ? "Guardada, sin enviar" : m.nota ?? d.turno?.lugar}</p>
                   </div>
                   <p className={`shrink-0 text-lg font-semibold ${fuera ? "line-through" : ""}`}>{hora(m.min)}</p>
                 </li>
@@ -124,7 +124,7 @@ export function DetalleDia({ e, fecha, ir }: { e: Estado; fecha: string; ir: Ir 
       ))}
 
       {form === "correccion" && <FormCorreccion e={e} fecha={fecha} fin={d.turno?.fin ?? 1020} marca={d.j.entrada ? "salida" : "entrada"} cerrar={cerrar} />}
-      {form === "justificante" && <FormJustificante fecha={fecha} cerrar={cerrar} />}
+      {form === "justificante" && <FormJustificante e={e} fecha={fecha} cerrar={cerrar} />}
       {!form && d.estado === "falta" && !justificando && <button type="button" onClick={() => setForm("justificante")} className={VERDE}>Subir justificante</button>}
       {!form && (aTiempo
         ? <><button type="button" onClick={() => setForm("correccion")} className={BORDE}>Pedir una corrección</button><p className="-mt-2 text-sm text-neutral-400">Tienes hasta el {fechaLarga(limite).toLowerCase()} ({DIAS_CORRECCION} días).</p></>
@@ -138,7 +138,7 @@ function FormCorreccion({ e, fecha, fin, marca, cerrar }: { e: Estado; fecha: st
   const [cuando, setCuando] = useState(marca === "salida" ? aCampo(fin) : "08:00");
   const [motivo, setMotivo] = useState("");
   return (
-    <form onSubmit={(ev) => { ev.preventDefault(); pedir({ emp: YO, tipo: "correccion", fecha, marca: tipo, min: enJornada(e, YO, fecha, deCampo(cuando)), motivo: motivo.trim() }); cerrar(); }} className="flex flex-col gap-4">
+    <form onSubmit={(ev) => { ev.preventDefault(); pedir({ emp: e.yo, tipo: "correccion", fecha, marca: tipo, min: enJornada(e, e.yo, fecha, deCampo(cuando)), motivo: motivo.trim() }); cerrar(); }} className="flex flex-col gap-4">
       <h2 className="text-xl font-semibold">Pedir corrección</h2>
       <label className="flex flex-col gap-2 font-medium">¿Qué hay que corregir?
         <select value={tipo} onChange={(ev) => setTipo(ev.target.value as TipoMarca)} className={CAMPO}>
@@ -172,12 +172,12 @@ async function miniatura(archivo: File): Promise<string | undefined> {
   }
 }
 
-function FormJustificante({ fecha, cerrar }: { fecha: string; cerrar: () => void }) {
+function FormJustificante({ e, fecha, cerrar }: { e: Estado; fecha: string; cerrar: () => void }) {
   const [archivo, setArchivo] = useState<File | null>(null);
   const [motivo, setMotivo] = useState("");
   async function enviar() {
     if (!archivo) return;
-    pedir({ emp: YO, tipo: "justificante", fecha, motivo: motivo.trim(), archivo: archivo.name, imagen: await miniatura(archivo) });
+    pedir({ emp: e.yo, tipo: "justificante", fecha, motivo: motivo.trim(), archivo: archivo.name, imagen: await miniatura(archivo) });
     cerrar();
   }
   return (

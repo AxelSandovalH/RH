@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Peticiones · Xayac" };
 export default function Page() {
   return (
     <>
-      <Titulo descripcion="Correcciones, checadas fuera de zona y justificantes de tu equipo. Prueba con datos inventados.">Peticiones</Titulo>
+      <Titulo descripcion="Correcciones, checadas fuera de zona, justificantes y documentos de tu equipo. Prueba con datos inventados.">Peticiones</Titulo>
       <Peticiones />
     </>
   );

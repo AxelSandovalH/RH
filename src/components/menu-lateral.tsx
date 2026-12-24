@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { Blocks, CalendarClock, ClipboardCheck, Fingerprint, Home, Inbox, Lock, Megaphone, Menu, ScanFace, Shirt, Smartphone, TabletSmartphone, Users, X } from "lucide-react";
+import { Blocks, CalendarClock, ClipboardCheck, Fingerprint, Home, IdCard, Inbox, Lock, Megaphone, Menu, ScanFace, Shirt, Smartphone, TabletSmartphone, Users, X } from "lucide-react";
 import { useTienda } from "@/lib/prototipo/tienda";
 
 const MODULOS: { href: string; label: string; icon: typeof Home; modulo?: string }[] = [
@@ -19,6 +19,7 @@ const MODULOS: { href: string; label: string; icon: typeof Home; modulo?: string
 // Prototipo con datos inventados: se quita (o pasa a MODULOS) antes de llegar a clientes.
 const PRUEBA: { href: string; label: string; icon: typeof Home }[] = [
   { href: "/admin/trabajador", label: "Trabajador", icon: Smartphone },
+  { href: "/admin/personal", label: "Personal", icon: IdCard },
   { href: "/admin/peticiones", label: "Peticiones", icon: Inbox },
   { href: "/admin/horarios", label: "Horarios", icon: CalendarClock },
   { href: "/admin/avisos", label: "Avisos", icon: Megaphone },
@@ -57,7 +58,10 @@ export function MenuLateral({ pie, modulos = null }: { pie: React.ReactNode; mod
           <Link
             key={href}
             href={href}
-            onClick={() => setAbierto(false)}
+            onClick={() => {
+              setAbierto(false);
+              window.dispatchEvent(new CustomEvent("xayac:menu", { detail: href })); // si ya está ahí, vuelve a su inicio
+            }}
             className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors ${
               ruta.startsWith(href) ? "bg-emerald-400/10 font-medium text-emerald-400" : "text-neutral-400 hover:bg-white/5 hover:text-neutral-100"
             }`}
