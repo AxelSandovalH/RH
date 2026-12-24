@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { PROTOTIPO } from "@/lib/prototipo/activo";
 import Link from "next/link";
 import { Titulo } from "@/components/ui";
 import { Celular } from "./celular";
@@ -9,6 +11,7 @@ export const metadata: Metadata = { title: "Vista del trabajador · Xayac" };
 
 // Prototipo con datos inventados: no lee ni guarda nada en la base de datos.
 export default function TrabajadorPage() {
+  if (!PROTOTIPO) notFound(); // apagado, esta dirección no existe
   return (
     <>
       <div className="hidden md:block">
