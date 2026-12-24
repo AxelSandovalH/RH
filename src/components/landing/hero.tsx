@@ -2,7 +2,8 @@
 
 import { Inter } from "next/font/google";
 import Image from "next/image";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useRef } from "react";
+import { cuadrosCelular } from "./cuadros-celular";
 import giro from "./giro.json";
 import { Salpicadura, salpicar } from "./salpicadura";
 
@@ -17,6 +18,11 @@ const PANTALLAS: (string | null)[] = giro.pantallas;
 const CUADROS = PANTALLAS.length;
 // Al volver a renderizar, cambiar el nombre de la carpeta: si no, el navegador puede mostrar cuadros viejos.
 const rutaCuadro = (i: number) => `/hero/giro-suave/${String(i).padStart(3, "0")}.webp`;
+
+// Celulares: los mismos cuadros más chicos y ya aclarados, y el video de la pantalla en 960×540.
+const CELULAR = "(pointer: coarse) and (max-width: 767px)"; // igual que `max-md:pointer-coarse:` en las clases
+const LIENZO_CELULAR = { ancho: 720, alto: 890 };
+const rutaCelular = (i: number) => `/hero/giro-celular/${String(i).padStart(3, "0")}.webp`;
 
 const SOLAPE_INICIAL = 0.68;     // a qué altura de las letras arranca el equipo
 const PENUMBRA_PANTALLA = { inicio: 0.62, final: 0.16 }; // cuánto se oscurece la pantalla
@@ -34,7 +40,7 @@ const TEXTOS = [
 ];
 // Pausas suaves: alrededor de cada texto hace falta más scroll para avanzar. Entran y salen
 // gradualmente (`borde`); `factor` es cuántas veces más scroll pide el centro del tramo.
-const PAUSAS = { tramos: [{ de: 0.28, a: 0.46 }, { de: 0.61, a: 0.79 }], borde: 0.07, factor: 3.4 };
+const PAUSAS = { tramos: [{ de: 0.28, a: 0.46 }, { de: 0.61, a: 0.79 }], borde: 0.07, factor: 3.4, celular: 2 }; // en celular pausan menos: con el dedo se siente atorado
 
 const TEXTO_LATERAL = "absolute top-0 left-1/2 leading-[1.2] whitespace-nowrap opacity-0";
 // Vidrio líquido sobrio: cuerpo translúcido con un reflejo diagonal; los filos de luz y el brillo tenue
@@ -75,8 +81,8 @@ const limitar = (n: number) => Math.min(1, Math.max(0, n));
 const suavizar = (n: number) => limitar(n) ** 2 * (3 - 2 * limitar(n));
 
 // Scroll acumulado que corresponde a cada avance (400 muestras); sin pausas, el total sería 1.
-const PESOS = (() => {
-  const { tramos, borde, factor } = PAUSAS;
+function acumular(factor: number) {
+  const { tramos, borde } = PAUSAS;
   const suma = [0];
   for (let i = 1; i <= 400; i++) {
     const x = (i - 0.5) / 400;
@@ -84,16 +90,19 @@ const PESOS = (() => {
     suma.push(suma[i - 1] + (1 + (factor - 1) * pausa) / 400);
   }
   return suma;
-})();
+}
+const PESOS = acumular(PAUSAS.factor);
+const PESOS_CELULAR = acumular(PAUSAS.celular);
 // Alto extra de la sección: 180svh de giro más lo que añaden las pausas, para no acelerar el resto.
 const RECORRIDO = Math.round(180 * PESOS[400]);
+const RECORRIDO_CELULAR = Math.round(180 * PESOS_CELULAR[400]);
 
 /** Avance del giro (0 a 1) para una fracción del scroll animado. */
-function avanceEn(scroll: number) {
-  const meta = scroll * PESOS[400];
-  const i = PESOS.findIndex((n) => n >= meta);
+function avanceEn(scroll: number, pesos: number[]) {
+  const meta = scroll * pesos[400];
+  const i = pesos.findIndex((n) => n >= meta);
   if (i <= 0) return i === 0 ? 0 : 1;
-  return (i - 1 + (meta - PESOS[i - 1]) / (PESOS[i] - PESOS[i - 1])) / 400;
+  return (i - 1 + (meta - pesos[i - 1]) / (pesos[i] - pesos[i - 1])) / 400;
 }
 
 /**
@@ -148,6 +157,20 @@ export function Hero({ children }: { children: ReactNode }) {
     const sinInercia = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     // En táctiles no se vuelve a las fotos ni se desenfoca el texto: ambas cosas parpadean.
     const tactil = window.matchMedia("(pointer: coarse)").matches;
+    const celular = window.matchMedia(CELULAR).matches;
+    const pesos = celular ? PESOS_CELULAR : PESOS;
+    // En celular los cuadros se decodifican fuera del dibujo; si el navegador no puede, va como en escritorio.
+    const ligero = celular && "createImageBitmap" in window;
+    if (ligero) {
+      c.width = LIENZO_CELULAR.ancho;
+      c.height = LIENZO_CELULAR.alto;
+      // En su propia capa: al moverse no se vuelven a pintar las sombras de los textos.
+      m.style.willChange = "transform";
+      for (const x of la.children) (x as HTMLElement).style.willChange = "transform, opacity";
+    }
+    let enVista = false; // el hero está en pantalla
+    let deEspaldas = false;
+    let alzaPrevia = -1;
     const pincel = c.getContext("2d")!;
     let cuadro = 0;
     let dibujado = -1;
@@ -174,10 +197,21 @@ export function Hero({ children }: { children: ReactNode }) {
       const matriz = PANTALLAS[i];
       pl.style.visibility = matriz ? "visible" : "hidden";
       if (matriz) pl.style.transform = matriz;
+      // De espaldas no se ve la pantalla: en celular el video descansa.
+      if (ligero && deEspaldas !== !matriz) {
+        deEspaldas = !matriz;
+        moverVideo();
+      }
+    }
+
+    function moverVideo() {
+      if (enVista && !deEspaldas) void v.play().catch(() => {});
+      else v.pause();
     }
 
     // Primero los cuadros pares (el giro completo cuanto antes) y luego los intermedios.
-    const secuencia = Array.from({ length: CUADROS }, () => new window.Image());
+    const cuadros = ligero ? cuadrosCelular(CUADROS, rutaCelular, () => alDesplazar()) : null;
+    const secuencia = Array.from({ length: ligero ? 0 : CUADROS }, () => new window.Image());
     [0, 1].forEach((resto) =>
       secuencia.forEach((img, i) => {
         if (i % 2 !== resto) return;
@@ -192,6 +226,20 @@ export function Hero({ children }: { children: ReactNode }) {
     /** Muestra la foto en alta en los extremos y la secuencia durante el giro. */
     function girar(avance: number) {
       const i = Math.round(avance * (CUADROS - 1));
+      if (cuadros) {
+        const cerca = cuadros.pedir(i);
+        // Si el más cercano está más lejos que el que ya se ve, se queda el que ya se ve.
+        if (cerca && cerca.cuadro !== dibujado && (dibujado < 0 || Math.abs(cerca.cuadro - i) < Math.abs(dibujado - i))) {
+          pincel.globalCompositeOperation = "copy";
+          pincel.drawImage(cerca.mapa, 0, 0, c.width, c.height);
+          dibujado = cerca.cuadro;
+        }
+        const hay = dibujado >= 0;
+        c.style.opacity = hay ? "1" : "0";
+        f0.style.visibility = f1.style.visibility = hay ? "hidden" : "";
+        ponerPantalla(hay ? dibujado : 0);
+        return;
+      }
       const enExtremo = !tactil && (i === 0 || i === CUADROS - 1);
       // Si el cuadro exacto aún no llega, sirve el vecino.
       const j = enExtremo ? undefined : [i, i - 1, i + 1].find(cargado);
@@ -220,6 +268,12 @@ export function Hero({ children }: { children: ReactNode }) {
     /** Cuando el equipo ya sube con la página: resplandor sobre él y salpicadura al llegar al filo. */
     function seguirSubida() {
       const alza = Math.max(0, window.scrollY - comienzo - recorrido);
+      // Mientras la escena sigue fija no hay nada que mover.
+      if (ligero && alza === 0 && alzaPrevia === 0) {
+        s.style.opacity = String(fundido);
+        return;
+      }
+      alzaPrevia = alza;
       // Los fundidos de la base no deben pasar por encima de las letras.
       const despejado = 1 - suavizar(alza / 200);
       ve.style.opacity = String(despejado);
@@ -278,7 +332,7 @@ export function Hero({ children }: { children: ReactNode }) {
 
     function pintar(ahora?: number) {
       cuadro = 0;
-      const meta = avanceEn(limitar((window.scrollY - comienzo) / recorrido / TRAMO_ANIMADO));
+      const meta = avanceEn(limitar((window.scrollY - comienzo) / recorrido / TRAMO_ANIMADO), pesos);
       // Sin marca de tiempo (primera vez o cambio de tamaño) se salta directo a la meta.
       const directo = actual === null || ahora === undefined || sinInercia;
       const dt = ahora === undefined ? 0 : limitar((ahora - antes) / 64) * 64;
@@ -293,6 +347,7 @@ export function Hero({ children }: { children: ReactNode }) {
       girar(suave);
       // Luz tenue desde arriba a la derecha, al quedar de frente.
       lu.style.opacity = String(suavizar((suave - 0.975) / 0.025));
+      if (ligero) lu.style.visibility = suave > 0.975 ? "visible" : "hidden";
       seguirSubida();
       const { inicio: oscura, final: tenue } = PENUMBRA_PANTALLA;
       pe.style.opacity = String(tenue + (oscura - tenue) * resta);
@@ -381,7 +436,7 @@ export function Hero({ children }: { children: ReactNode }) {
       const raiz = document.documentElement;
       const scrollDe = (suave: number) => {
         const avance = 0.5 - Math.sin(Math.asin(1 - 2 * suave) / 3); // inversa del suavizado
-        return Math.round(comienzo + (PESOS[Math.round(avance * 400)] / PESOS[400]) * TRAMO_ANIMADO * recorrido);
+        return Math.round(comienzo + (pesos[Math.round(avance * 400)] / pesos[400]) * TRAMO_ANIMADO * recorrido);
       };
       raiz.dataset.lentos = TEXTOS.map(({ entra, sale }) => `${scrollDe((entra[0] + entra[1]) / 2)}:${scrollDe(sale[0])}`).join();
 
@@ -437,6 +492,7 @@ export function Hero({ children }: { children: ReactNode }) {
       const bajoElBorde = mc.offsetTop + arribaInicial;
       s.style.top = `${bajoElBorde + Math.min((e.offsetHeight - bajoElBorde) * 0.3, altoInicial * 0.12)}px`;
       cancelAnimationFrame(cuadro);
+      alzaPrevia = -1;
       pintar();
     }
 
@@ -452,8 +508,8 @@ export function Hero({ children }: { children: ReactNode }) {
     void document.fonts.ready.then(dibujarLuz); // la luz usa la letra de "Xayac"
     // El video sólo corre mientras el hero está a la vista.
     const vista = new IntersectionObserver(([entrada]) => {
-      if (entrada.isIntersecting) void v.play().catch(() => {});
-      else v.pause();
+      enVista = entrada.isIntersecting;
+      moverVideo();
     });
     vista.observe(e);
     window.addEventListener("scroll", alDesplazar, { passive: true });
@@ -467,6 +523,7 @@ export function Hero({ children }: { children: ReactNode }) {
       cancelAnimationFrame(cuadro);
       document.documentElement.removeAttribute("data-lentos");
       secuencia.forEach((img) => (img.onload = null));
+      cuadros?.cerrar();
     };
   }, []);
 
@@ -475,8 +532,8 @@ export function Hero({ children }: { children: ReactNode }) {
       <section
         ref={pista}
         aria-labelledby="hero-titulo"
-        className="relative"
-        style={{ height: `calc(max(100svh - 4rem, 36rem) + ${RECORRIDO}svh)` }}
+        className="relative h-[calc(max(100svh-4rem,36rem)+var(--recorrido))] max-md:pointer-coarse:h-[calc(max(100svh-4rem,36rem)+var(--recorrido-celular))]"
+        style={{ "--recorrido": `${RECORRIDO}svh`, "--recorrido-celular": `${RECORRIDO_CELULAR}svh` } as CSSProperties}
       >
         {/* "Xayac" va en su propia capa, detrás de la escena: así puede quedarse cuando el equipo sube. */}
         <div ref={rotulo} className="pointer-events-none absolute inset-x-0 top-0 bottom-0">
@@ -528,14 +585,16 @@ export function Hero({ children }: { children: ReactNode }) {
                 <div ref={plano} className="absolute top-0 left-0 h-[772px] w-[1280px] origin-top-left bg-black">
                   <video
                     ref={video}
-                    src="/hero/pantalla.mp4"
                     poster="/hero/pantalla.webp"
                     muted
                     loop
                     playsInline
                     preload="auto"
                     className="h-full w-full object-contain"
-                  />
+                  >
+                    <source src="/hero/pantalla-celular.mp4" media={CELULAR} type="video/mp4" />
+                    <source src="/hero/pantalla.mp4" type="video/mp4" />
+                  </video>
                   <div ref={penumbra} className="absolute inset-0 bg-black opacity-60" />
                   {/* Reflejo del cristal */}
                   <div className="absolute inset-0 bg-[linear-gradient(115deg,transparent_30%,rgb(255_255_255/0.07)_45%,transparent_62%)]" />

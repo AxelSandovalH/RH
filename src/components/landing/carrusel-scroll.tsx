@@ -71,9 +71,18 @@ export function CarruselScroll({ id, etiqueta, laminas }: { id: string; etiqueta
   const cambios = laminas.length - 1;
 
   useEffect(() => {
+    // En celular no se calcula nada mientras el carrusel está lejos: el scroll queda libre para lo que sí se ve.
+    const celular = window.matchMedia("(pointer: coarse) and (max-width: 767px)").matches;
+    let lejosPrevio = false;
     function mover() {
       const s = seccion.current!;
       const c = caja.current!;
+      if (celular) {
+        const { top, bottom } = s.getBoundingClientRect();
+        const lejosAhora = top > window.innerHeight * 1.5 || bottom < -window.innerHeight * 0.5;
+        if (lejosAhora && lejosPrevio) return;
+        lejosPrevio = lejosAhora;
+      }
       // Lo que la caja fija ha bajado dentro de su sección, medido en láminas.
       const alto = window.innerHeight;
       // El último tramo (135% de la ventana) queda libre: la sección verde entra cuando la última lámina ya está asentada
