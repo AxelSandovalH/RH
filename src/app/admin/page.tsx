@@ -3,8 +3,11 @@ import { ClipboardCheck, PackageX, Shirt, Users } from "lucide-react";
 import { misModulos } from "@/lib/modulos";
 import { createClient } from "@/lib/supabase/server";
 import { Tarjeta, Titulo, Vacio, Etiqueta, fmtHora, inicioDeHoy } from "@/components/ui";
+import { PROTOTIPO } from "@/lib/prototipo/activo";
+import { InicioVivo } from "@/app/admin/_prototipo/inicio";
 
 export default async function InicioPage() {
+  if (PROTOTIPO) return <InicioVivo />;
   const supabase = await createClient();
   const mios = await misModulos();
   const conUniformes = !mios || mios.includes("uniformes");

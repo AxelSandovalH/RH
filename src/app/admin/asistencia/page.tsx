@@ -1,5 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { Etiqueta, Tarjeta, Titulo, Vacio, TZ, fmtFecha, fmtHora } from "@/components/ui";
+import { PROTOTIPO } from "@/lib/prototipo/activo";
+import { AsistenciaViva } from "@/app/admin/_prototipo/asistencia";
 
 const MOTIVOS: Record<string, string> = {
   NO_RECONOCIDO: "Rostro no reconocido",
@@ -22,6 +24,7 @@ type Checada = {
 };
 
 export default async function AsistenciaPage({ searchParams }: { searchParams: Promise<{ dia?: string }> }) {
+  if (PROTOTIPO) return <AsistenciaViva />;
   const { dia: diaParam } = await searchParams;
   const supabase = await createClient();
 

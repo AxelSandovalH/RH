@@ -1,0 +1,42 @@
+/* Tema claro del prototipo. El oscuro es el original: esto solo actúa con data-tema="claro" en <html>.
+   Las pantallas usan los colores de Tailwind; aquí se les da su equivalente en claro. */
+[data-tema="claro"] {
+  --color-white: #101412; /* bordes y fondos translúcidos: blanco/10 pasa a negro/10 */
+  --color-neutral-100: #161a18;
+  --color-neutral-200: #262b28;
+  --color-neutral-300: #3b423e;
+  --color-neutral-400: #58605c;
+  --color-neutral-500: #6d7571;
+  --color-neutral-600: #9aa19d;
+  --color-neutral-700: #c9cecb;
+  --color-neutral-950: #ffffff; /* texto sobre botones de color */
+  --color-emerald-200: #064e3b;
+  --color-emerald-300: #065f46;
+  --color-emerald-400: #047857;
+  --color-amber-100: #78350f;
+  --color-amber-200: #854d0e;
+  --color-amber-300: #a14a07;
+  --color-amber-400: #a14a07;
+  --color-red-300: #b91c1c;
+  --color-red-400: #c81e1e;
+  --color-sky-200: #075985;
+  --color-sky-300: #0369a1;
+  --color-sky-400: #0369a1;
+}
+[data-tema="claro"] .\[color-scheme\:dark\] { color-scheme: light; }
+[data-tema="claro"] .bg-\[\#070707\] { background-color: #f4f6f5; }
+[data-tema="claro"] .bg-\[\#070707\]\/85 { background-color: rgb(244 246 245 / 0.9); }
+[data-tema="claro"] :is(.bg-\[\#0b0b0b\], .bg-\[\#0d0d0d\], .bg-\[\#111\], .bg-\[\#121212\], .bg-\[\#161616\], .bg-\[\#262626\]) { background-color: #fff; }
+[data-tema="claro"] :is(.bg-white\/\[0\.02\], .bg-white\/\[0\.03\]) { background-color: #fff; }
+[data-tema="claro"] .bg-black\/70 { background-color: rgb(16 20 18 / 0.45); }
+[data-tema="claro"] img[alt="Xayac"] { filter: invert(1) hue-rotate(180deg); }
+/* La tarjeta del turno en curso ya es clara: conserva sus colores. */
+[data-tema="claro"] .text-\[\#04130c\] {
+  --color-emerald-300: #6ee7b7;
+  --color-emerald-400: #34d399;
+  --color-sky-200: #bae6fd;
+  --color-sky-300: #7dd3fc;
+}
+/* Filtro activo de Uniformes: texto oscuro sobre pastilla translúcida. */
+[data-tema="claro"] .bg-white\/\[0\.06\].text-neutral-950 { color: #161a18; }
+[data-tema="claro"] .divide-y > * { border-color: rgb(16 20 18 / 0.1); }
