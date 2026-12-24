@@ -2,7 +2,7 @@
 
 import { CalendarDays, ChevronRight, CircleAlert, Megaphone } from "lucide-react";
 import { Tarjeta } from "@/components/ui";
-import { EMPLEADOS, TOPE_SEMANAL, YO, leerAviso, resumenDia, salidaPendiente, sigoTrabajando, turnoDe, type Estado } from "@/lib/prototipo/tienda";
+import { EMPLEADOS, TOPE_SEMANAL, YO, leerAviso, pedir, resumenDia, salidaPendiente, sigoTrabajando, turnoDe, type Estado } from "@/lib/prototipo/tienda";
 import { duracion, fechaDe, fechaLarga, hora, lunesDe, rangoSemana, semanaDe, sumaDias } from "@/lib/prototipo/tiempo";
 import { Checador } from "./checador";
 import { H1, type Ir } from "./piezas";
@@ -86,7 +86,8 @@ function OlvidoSalida({ e, ir }: { e: Estado; ir: Ir }) {
         </div>
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" onClick={() => ir(`dia:${p.fecha}`)} className="min-h-11 flex-1 cursor-pointer rounded-xl bg-amber-300 px-4 font-semibold text-neutral-950">{esHoy ? "Ya me fui" : "Decir a qué hora salí"}</button>
+        <button type="button" onClick={() => (esHoy ? pedir({ emp: YO, tipo: "correccion", fecha: p.fecha, marca: "salida", min: p.fin, motivo: "Olvidé checar mi salida" }) : ir(`dia:${p.fecha}`))}
+          className="min-h-11 flex-1 cursor-pointer rounded-xl bg-amber-300 px-4 font-semibold text-neutral-950">{esHoy ? "Ya me fui" : "Decir a qué hora salí"}</button>
         {esHoy && <button type="button" onClick={() => sigoTrabajando(YO)} className="min-h-11 flex-1 cursor-pointer rounded-xl border border-amber-300/50 px-4 font-semibold text-amber-100">Sigo trabajando</button>}
       </div>
     </section>

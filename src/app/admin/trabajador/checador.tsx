@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { CircleCheck, CloudOff, MapPin, MapPinOff, ScanFace } from "lucide-react";
-import { TEXTO_MARCA, checar, resumenDia, type Estado, type TipoMarca, YO } from "@/lib/prototipo/tienda";
-import { duracion, fechaDe, hora, minDe } from "@/lib/prototipo/tiempo";
+import { TEXTO_MARCA, cambiarSalidaPedida, checar, resumenDia, type Estado, type Peticion, type TipoMarca, YO } from "@/lib/prototipo/tienda";
+import { aCampo, deCampo, duracion, fechaDe, hora, minDe } from "@/lib/prototipo/tiempo";
 import { BORDE, CAMPO, Hoja, VERDE } from "./piezas";
 
 const VERBO: Record<TipoMarca, string> = { entrada: "Checar entrada", ini_descanso: "Iniciar descanso", fin_descanso: "Terminar descanso", salida: "Checar salida" };
@@ -11,10 +11,14 @@ const VERBO: Record<TipoMarca, string> = { entrada: "Checar entrada", ini_descan
 /** Estado del turno y los botones que tocan según el momento. */
 export function Checador({ e }: { e: Estado }) {
   const [accion, setAccion] = useState<TipoMarca | null>(null);
+  const [ajustar, setAjustar] = useState(false);
   const hoy = fechaDe(e.ahora), r = resumenDia(e, YO, hoy), { entrada, salida, descansos } = r.j;
   const enDescanso = descansos.at(-1)?.fin === undefined ? descansos.at(-1) : undefined;
   const sinEnviar = r.j.marcas.some((m) => m.sinEnviar);
   const revisar = r.j.marcas.some((m) => m.estado === "por_revisar");
+
+  // La salida que puso con "Ya me fui" y que RH todavía no revisa.
+  const pedida = e.peticiones.find((p) => p.tipo === "correccion" && p.estado === "pendiente" && p.marcaId !== undefined && p.marcaId === salida?.id);
 
   const caja = "flex flex-col gap-4 rounded-2xl p-5";
   const grande = "min-h-16 cursor-pointer rounded-2xl px-4 text-lg font-semibold";
@@ -70,14 +74,41 @@ export function Checador({ e }: { e: Estado }) {
             {r.extra > 0 && <p className="text-sm text-sky-300">Incluye {duracion(r.extra)} extra</p>}
           </div>
           {datos}
+          {pedida && salida && (
+            <div className="border-t border-white/15 pt-4">
+              <p className="text-sm text-neutral-300">{salida.min === r.turno?.fin ? `Pusimos tu salida a las ${hora(salida.min)}, cuando termina tu turno.` : `Tu salida quedó a las ${hora(salida.min)}.`} RH la va a revisar.</p>
+              <button type="button" onClick={() => setAjustar(true)} className={`${BORDE} mt-3 w-full`}>Salí a otra hora</button>
+            </div>
+          )}
         </section>
       )}
 
       {sinEnviar && <p className="flex items-center gap-2 text-sm text-amber-300"><CloudOff size={18} aria-hidden className="shrink-0" /> Guardado en tu celular. Se envía solo cuando vuelva el internet.</p>}
-      {revisar && <p className="flex items-center gap-2 text-sm text-amber-300"><MapPin size={18} aria-hidden className="shrink-0" /> Una checada de hoy está por revisar en RH.</p>}
+      {revisar && !pedida && <p className="flex items-center gap-2 text-sm text-amber-300"><MapPin size={18} aria-hidden className="shrink-0" /> Una checada de hoy está por revisar en RH.</p>}
 
       {accion && <Confirmar e={e} tipo={accion} cerrar={() => setAccion(null)} />}
+      {ajustar && pedida && entrada && <OtraHora p={pedida} entrada={entrada.min} ahora={minDe(e.ahora)} cerrar={() => setAjustar(false)} />}
     </>
+  );
+}
+
+function OtraHora({ p, entrada, ahora, cerrar }: { p: Peticion; entrada: number; ahora: number; cerrar: () => void }) {
+  const [cuando, setCuando] = useState(aCampo(p.min!));
+  const [motivo, setMotivo] = useState(p.motivo);
+  const min = cuando ? deCampo(cuando) : NaN, malo = !(min > entrada && min <= ahora);
+  return (
+    <Hoja titulo="¿A qué hora saliste?" cerrar={cerrar}>
+      <form onSubmit={(ev) => { ev.preventDefault(); cambiarSalidaPedida(p.id, min, motivo.trim()); cerrar(); }} className="flex flex-col gap-4">
+        <label className="flex flex-col gap-2 font-medium">Hora de salida
+          <input type="time" required value={cuando} onChange={(ev) => setCuando(ev.target.value)} className={CAMPO} />
+        </label>
+        {malo && <p role="alert" className="text-sm text-amber-300">Debe ser después de tu entrada ({hora(entrada)}) y no más tarde que ahora.</p>}
+        <label className="flex flex-col gap-2 font-medium">¿Qué pasó?
+          <input required value={motivo} onChange={(ev) => setMotivo(ev.target.value)} className={CAMPO} />
+        </label>
+        <button type="submit" disabled={malo || !motivo.trim()} className={VERDE}>Guardar</button>
+      </form>
+    </Hoja>
   );
 }
 

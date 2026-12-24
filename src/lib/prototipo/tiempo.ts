@@ -25,7 +25,7 @@ export function rangoSemana(lunes: string) {
 
 export const hora = (min: number) => `${Math.floor(min / 60) % 12 || 12}:${String(min % 60).padStart(2, "0")} ${min % DIA < 720 ? "a.m." : "p.m."}`;
 export const momento = (t: number) => `${fechaCorta(fechaDe(t))}, ${hora(minDe(t))}`;
-export const duracion = (min: number) => (min % 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min / 60} h`);
+export const duracion = (min: number) => (min && min < 60 ? `${min} min` : min % 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min / 60} h`);
 /** Para <input type="time">: 1030 ↔ "17:10". */
 export const aCampo = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
 export const deCampo = (v: string) => { const [h, m] = v.split(":").map(Number); return h * 60 + m; };

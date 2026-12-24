@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { Etiqueta, Vacio } from "@/components/ui";
-import { TEXTO_MARCA, nombreDe, resolver, resumenDia, turnoDe, useTienda, type Estado, type Peticion } from "@/lib/prototipo/tienda";
-import { fechaLarga, hora, momento } from "@/lib/prototipo/tiempo";
+import { TEXTO_MARCA, marcaVigente, nombreDe, resolver, resumenDia, turnoDe, useTienda, type Ajustes, type Estado, type Peticion, type TipoMarca } from "@/lib/prototipo/tienda";
+import { aCampo, deCampo, duracion, fechaLarga, hora, momento } from "@/lib/prototipo/tiempo";
 
 const TIPOS: Record<Peticion["tipo"], string> = { correccion: "Corrección", zona: "Fuera de zona", justificante: "Justificante" };
 const COLOR = { pendiente: "ambar", aprobada: "verde", rechazada: "rojo" };
@@ -32,7 +32,7 @@ export function Peticiones() {
           {Object.entries(TIPOS).map(([v, t]) => <option key={v} value={v}>{t}</option>)}
         </select>
       </div>
-      <ul className="grid gap-4 xl:grid-cols-2">
+      <ul className="grid items-start gap-4 xl:grid-cols-2">
         {lista.map((p) => <Tarjeta key={p.id} e={e} p={p} />)}
       </ul>
       {lista.length === 0 && <Vacio>{ver === "pendientes" ? "No hay nada pendiente." : "Aún no hay peticiones resueltas."}</Vacio>}
@@ -44,13 +44,23 @@ function Tarjeta({ e, p }: { e: Estado; p: Peticion }) {
   const [respuesta, setRespuesta] = useState("");
   const [error, setError] = useState(false);
   const turno = turnoDe(e, p.emp, p.fecha), j = resumenDia(e, p.emp, p.fecha).j, nota = e.marcas.find((m) => m.id === p.marcaId)?.nota;
-  const actual = p.marca === "entrada" ? j.entrada : p.marca === "salida" ? j.salida : undefined;
-  const responder = (aprobar: boolean) => {
-    if (!aprobar && !respuesta.trim()) { setError(true); return; }
-    resolver(p.id, aprobar, respuesta.trim());
-  };
+  const actual = p.marca && marcaVigente(e, p.emp, p.fecha, p.marca, p.min);
+  const rechazar = () => (respuesta.trim() ? resolver(p.id, false, respuesta.trim()) : setError(true));
+
+  // Al aprobar, RH ve y puede cambiar las horas del día antes de guardarlas.
+  const campos: TipoMarca[] = p.marca?.includes("descanso") ? ["entrada", p.marca, "salida"] : ["entrada", "salida"];
+  const [aprobando, setAprobando] = useState(false);
+  const [horas, setHoras] = useState<Partial<Record<TipoMarca, string>>>(() => Object.fromEntries(campos.map((t) => {
+    const min = t === p.marca ? p.min : marcaVigente(e, p.emp, p.fecha, t)?.min;
+    return [t, min === undefined ? "" : aCampo(min)];
+  })));
+  const ajustes = Object.fromEntries(campos.filter((t) => horas[t]).map((t) => [t, deCampo(horas[t]!)])) as Ajustes;
+  const orden = ajustes.entrada === undefined || ajustes.salida === undefined || ajustes.salida > ajustes.entrada;
+  const descanso = j.descansos.map((d) => ({ ini: p.marca === "ini_descanso" ? ajustes.ini_descanso ?? d.ini : d.ini, fin: p.marca === "fin_descanso" ? ajustes.fin_descanso ?? d.fin : d.fin }));
+  const totalDia = ajustes.entrada === undefined || ajustes.salida === undefined ? null : Math.max(0, ajustes.salida - ajustes.entrada - descanso.reduce((t, d) => t + (d.fin ?? ajustes.salida!) - d.ini, 0));
+  const guardar = () => resolver(p.id, true, respuesta.trim(), ajustes);
   const datos: [string, string][] = [["Día", fechaLarga(p.fecha)], ["Su turno", turno ? `${hora(turno.ini)} a ${hora(turno.fin)}, ${turno.lugar}` : "Sin turno ese día"]];
-  if (p.tipo === "correccion" && p.estado === "pendiente") datos.push(["Registro actual", p.marca?.includes("descanso") ? "Ver el día completo" : actual ? hora(actual.min) : "Sin registro"]);
+  if (p.tipo === "correccion" && p.estado === "pendiente") datos.push(["Registro actual", actual && actual.id !== p.marcaId ? hora(actual.min) : "Sin registro"]);
   if (p.tipo === "zona" && nota) datos.push(["Ubicación", nota]);
   datos.push(["Motivo", p.motivo]);
 
@@ -78,17 +88,40 @@ function Tarjeta({ e, p }: { e: Estado; p: Peticion }) {
       )}
       {p.estado === "pendiente" ? (
         <div className="mt-auto flex flex-col gap-3">
+          {aprobando && (
+            <fieldset className="rounded-xl border border-emerald-400/40 bg-emerald-400/5 p-4">
+              <legend className="px-1 text-sm font-semibold text-emerald-400">Así quedará el día</legend>
+              <div className="flex flex-wrap gap-3">
+                {campos.map((t) => (
+                  <label key={t} className="flex flex-col gap-1 text-sm text-neutral-300">{TEXTO_MARCA[t]}
+                    <input type="time" value={horas[t] ?? ""} onChange={(ev) => setHoras({ ...horas, [t]: ev.target.value })} className="min-h-11 rounded-lg border border-white/20 bg-[#111] px-3 text-base text-neutral-100" />
+                  </label>
+                ))}
+              </div>
+              {orden ? <p className="mt-3 text-sm text-neutral-300">{totalDia === null ? "Falta una hora para calcular el total." : <>Total trabajado: <strong>{duracion(totalDia)}</strong></>}</p>
+                : <p role="alert" className="mt-3 text-sm text-red-400">La salida debe ser después de la entrada.</p>}
+            </fieldset>
+          )}
           <label className="flex flex-col gap-1 text-sm text-neutral-400">Respuesta para {nombreDe(p.emp).split(" ")[0]}
-            <input value={respuesta} onChange={(ev) => { setRespuesta(ev.target.value); setError(false); }} placeholder="Opcional al aprobar, obligatoria al rechazar" className="min-h-11 rounded-lg border border-white/15 bg-transparent px-3 text-neutral-100" />
+            <input value={respuesta} onChange={(ev) => { setRespuesta(ev.target.value); setError(false); }} placeholder={aprobando ? "Opcional" : "Opcional al aprobar, obligatoria al rechazar"} className="min-h-11 rounded-lg border border-white/15 bg-transparent px-3 text-neutral-100" />
           </label>
           {error && <p role="alert" className="text-sm text-red-400">Escribe por qué la rechazas, para que la persona lo sepa.</p>}
-          <div className="flex gap-2">
-            <button type="button" onClick={() => responder(true)} className="min-h-11 cursor-pointer rounded-lg bg-emerald-400 px-5 text-sm font-semibold text-neutral-950 hover:bg-emerald-300">Aprobar</button>
-            <button type="button" onClick={() => responder(false)} className="min-h-11 cursor-pointer rounded-lg border border-white/15 px-5 text-sm hover:bg-white/5">Rechazar</button>
+          <div className="flex flex-wrap gap-2">
+            {aprobando ? (
+              <>
+                <button type="button" disabled={!orden || !horas[p.marca!]} onClick={guardar} className="min-h-11 cursor-pointer rounded-lg bg-emerald-400 px-5 text-sm font-semibold text-neutral-950 hover:bg-emerald-300 disabled:cursor-default disabled:opacity-40">Guardar y aprobar</button>
+                <button type="button" onClick={() => setAprobando(false)} className="min-h-11 cursor-pointer rounded-lg border border-white/15 px-5 text-sm hover:bg-white/5">Volver</button>
+              </>
+            ) : (
+              <>
+                <button type="button" onClick={() => (p.tipo === "justificante" ? resolver(p.id, true, respuesta.trim()) : setAprobando(true))} className="min-h-11 cursor-pointer rounded-lg bg-emerald-400 px-5 text-sm font-semibold text-neutral-950 hover:bg-emerald-300">Aprobar</button>
+                <button type="button" onClick={rechazar} className="min-h-11 cursor-pointer rounded-lg border border-white/15 px-5 text-sm hover:bg-white/5">Rechazar</button>
+              </>
+            )}
           </div>
         </div>
       ) : (
-        <p className="border-t border-white/10 pt-3 text-sm">{p.respuesta || "Sin comentarios"}<span className="block text-neutral-400">Resuelta el {momento(p.resuelta!)}</span></p>
+        <p className="border-t border-white/10 pt-3 text-sm">{p.ajuste && <span className="block text-sky-300">Se cambió al aprobar: {p.ajuste}</span>}{p.respuesta || "Sin comentarios"}<span className="block text-neutral-400">Resuelta el {momento(p.resuelta!)}</span></p>
       )}
     </li>
   );

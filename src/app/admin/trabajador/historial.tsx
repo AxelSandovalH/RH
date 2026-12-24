@@ -3,8 +3,10 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, Paperclip } from "lucide-react";
 import { Etiqueta, Tarjeta } from "@/components/ui";
-import { DIAS_CORRECCION, INICIO_REGISTROS, TEXTO_MARCA, YO, pedir, resumenDia, salidaPendiente, type Estado, type TipoMarca } from "@/lib/prototipo/tienda";
+import { DIAS_CORRECCION, INICIO_REGISTROS, TEXTO_MARCA, YO, nombreDe, pedir, resumenDia, salidaPendiente, type Estado, type TipoMarca } from "@/lib/prototipo/tienda";
 import { aCampo, deCampo, diaCorto, diasEntre, duracion, fechaDe, fechaLarga, hora, lunesDe, momento, numDia, rangoSemana, semanaDe, sumaDias } from "@/lib/prototipo/tiempo";
+import { descargar } from "@/lib/prototipo/descargar";
+import { csvHistorial, pdfHistorial } from "@/lib/prototipo/reporte";
 import { Horas } from "./hoy";
 import { BORDE, CAMPO, ESTADO_DIA, ESTADO_PETICION, H1, VERDE, type Ir } from "./piezas";
 
@@ -22,9 +24,15 @@ export function Semanas({ lunes, cambiar, desde, hasta }: { lunes: string; cambi
 export function Historial({ e, ir }: { e: Estado; ir: Ir }) {
   const hoy = fechaDe(e.ahora), actual = lunesDe(hoy);
   const [lunes, setLunes] = useState(actual);
-  const [aviso, setAviso] = useState("Incluye fechas, horarios, descansos y horas extra.");
+  const [periodo, setPeriodo] = useState<"semana" | "todo">("semana");
+  const [aviso, setAviso] = useState("Incluye horarios, descansos, horas extra y correcciones.");
   const dias = semanaDe(lunes).filter((f) => f <= hoy).map((f) => resumenDia(e, YO, f)).filter((d) => d.estado !== "descanso");
-  const descargar = (tipo: string) => setAviso(`Ejemplo: aquí se descargaría el ${tipo} de la semana del ${rangoSemana(lunes)}.`);
+  async function bajar(tipo: "pdf" | "csv") {
+    const desde = periodo === "todo" ? INICIO_REGISTROS : lunes, fin = sumaDias(lunes, 6), hasta = periodo === "todo" || fin > hoy ? hoy : fin;
+    const archivo = (tipo === "pdf" ? pdfHistorial : csvHistorial)(e, YO, desde, hasta);
+    const listo = await descargar(archivo, `Historial ${nombreDe(YO)} ${desde} a ${hasta}.${tipo}`);
+    setAviso(listo ? "Listo, busca el archivo en tus descargas." : "No se descargó el archivo. Intenta de nuevo.");
+  }
   return (
     <>
       <h1 className={H1}>Mi historial</h1>
@@ -50,9 +58,15 @@ export function Historial({ e, ir }: { e: Estado; ir: Ir }) {
         })}
         {dias.length === 0 && <li className="py-6 text-center text-neutral-400">Sin registros esta semana</li>}
       </ul>
+      <label className="flex flex-col gap-2 font-medium">Descargar
+        <select value={periodo} onChange={(ev) => setPeriodo(ev.target.value as typeof periodo)} className={CAMPO}>
+          <option value="semana">Semana del {rangoSemana(lunes)}</option>
+          <option value="todo">Todo mi historial</option>
+        </select>
+      </label>
       <div className="grid grid-cols-2 gap-3">
-        <button type="button" onClick={() => descargar("PDF")} className={VERDE}>Descargar PDF</button>
-        <button type="button" onClick={() => descargar("CSV")} className={BORDE}>Descargar CSV</button>
+        <button type="button" onClick={() => void bajar("pdf")} className={VERDE}>PDF</button>
+        <button type="button" onClick={() => void bajar("csv")} className={BORDE}>CSV (Excel)</button>
       </div>
       <p aria-live="polite" className="text-sm text-neutral-400">{aviso}</p>
     </>
@@ -103,6 +117,7 @@ export function DetalleDia({ e, fecha, ir }: { e: Estado; fecha: string; ir: Ir 
             <Etiqueta color={ESTADO_PETICION[p.estado].color}>{ESTADO_PETICION[p.estado].texto}</Etiqueta>
           </div>
           <p className="text-sm text-neutral-400">Enviaste: {p.motivo}{p.archivo && ` (${p.archivo})`}</p>
+          {p.ajuste && <p className="text-sm text-sky-300">RH la dejó así: {p.ajuste}</p>}
           {p.estado !== "pendiente" && <p className="text-sm">RH: {p.respuesta || (p.estado === "aprobada" ? "Aprobada, sin comentarios." : "")}</p>}
           <p className="text-sm text-neutral-500">{momento(p.resuelta ?? p.creada)}</p>
         </section>

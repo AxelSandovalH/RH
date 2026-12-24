@@ -19,6 +19,7 @@ export type Peticion = {
   id: number; emp: string; tipo: "correccion" | "zona" | "justificante"; fecha: string; creada: number; motivo: string;
   marca?: TipoMarca; min?: number; marcaId?: number; archivo?: string; imagen?: string;
   estado: "pendiente" | "aprobada" | "rechazada"; respuesta?: string; resuelta?: number;
+  ajuste?: string; // horas que RH cambió al aprobar
 };
 export type Aviso = { id: number; titulo: string; texto: string; importante: boolean; creado: number; leidos: string[]; retirado?: boolean };
 export type Destino = "hoy" | "horario" | "avisos" | `dia:${string}`;
@@ -66,6 +67,8 @@ function inicial(): Estado {
   jornada("2027-01-11", 485, 780, 840, 1025);
   jornada("2027-01-12", 482, 780, 840, 1142);
   jornada("2027-01-13", 490, 780, 840); // sin salida
+  e.marcas.push({ id: 88, emp: "D007", fecha: "2027-01-12", tipo: "entrada", min: 478, estado: "ok" });
+  e.marcas.push({ id: 89, emp: "D002", fecha: "2027-01-13", tipo: "salida", min: 1022, estado: "ok" });
   e.marcas.push({ id: 90, emp: "D002", fecha: "2027-01-13", tipo: "entrada", min: 481, estado: "por_revisar", nota: "A 300 m de Plaza Demo" });
   e.peticiones = [
     { id: 91, emp: "D002", tipo: "zona", fecha: "2027-01-13", creada: instante("2027-01-13", 481), motivo: "Entré por el estacionamiento", marca: "entrada", min: 481, marcaId: 90, estado: "pendiente" },
@@ -82,7 +85,7 @@ function inicial(): Estado {
 
 /* ---------- Almacén ---------- */
 
-const CLAVE = "xayac-prototipo-1";
+const CLAVE = "xayac-prototipo-2";
 const SEMILLA = inicial();
 let actual = SEMILLA;
 let leido = false;
@@ -128,6 +131,13 @@ export function jornadaDe(e: Estado, emp: string, fecha: string): Jornada {
     if (m.tipo === "fin_descanso" && abierto && abierto.fin === undefined) abierto.fin = m.min;
   }
   return { entrada: validas.find((m) => m.tipo === "entrada"), salida: validas.findLast((m) => m.tipo === "salida"), descansos, marcas };
+}
+
+/** La marca que cuenta hoy para ese tipo (si hay varios descansos, la más cercana a la hora pedida). */
+export function marcaVigente(e: Estado, emp: string, fecha: string, tipo: TipoMarca, cerca?: number) {
+  const todas = jornadaDe(e, emp, fecha).marcas.filter((m) => m.tipo === tipo && (m.estado === "ok" || m.estado === "por_revisar"));
+  if (cerca !== undefined && tipo.includes("descanso")) return todas.sort((a, b) => Math.abs(a.min - cerca) - Math.abs(b.min - cerca))[0];
+  return tipo === "salida" ? todas.at(-1) : todas[0];
 }
 
 export const turnoDe = (e: Estado, emp: string, fecha: string): Turno => {
@@ -181,32 +191,61 @@ export function checar(emp: string, tipo: TipoMarca, motivo: string) {
 export const sigoTrabajando = (emp: string) => cambiar((e) => { e.pausa[emp] = e.ahora + RECORDAR_CADA; });
 
 export function pedir(p: Pick<Peticion, "emp" | "tipo" | "fecha" | "motivo" | "marca" | "min" | "archivo" | "imagen">) {
-  cambiar((e) => { e.peticiones.push({ ...p, id: e.sig++, creada: e.ahora, estado: "pendiente" }); });
+  cambiar((e) => {
+    const nueva: Peticion = { ...p, id: e.sig++, creada: e.ahora, estado: "pendiente" };
+    // Si no había salida, la que propone cierra la jornada desde ya, "por revisar".
+    if (p.tipo === "correccion" && p.marca === "salida" && p.min !== undefined && jornadaDe(e, p.emp, p.fecha).entrada && !jornadaDe(e, p.emp, p.fecha).salida) {
+      nueva.marcaId = e.sig++;
+      e.marcas.push({ id: nueva.marcaId, emp: p.emp, fecha: p.fecha, tipo: "salida", min: p.min, estado: "por_revisar", nota: "La agregaste tú" });
+      delete e.pausa[p.emp];
+    }
+    e.peticiones.push(nueva);
+  });
 }
+
+/** El trabajador ajusta la hora de una salida que todavía no revisa RH. */
+export const cambiarSalidaPedida = (id: number, min: number, motivo: string) => cambiar((e) => {
+  const p = e.peticiones.find((x) => x.id === id && x.estado === "pendiente"), m = e.marcas.find((x) => x.id === p?.marcaId);
+  if (p && m) { p.min = m.min = min; p.motivo = motivo; }
+});
 
 export const leerAviso = (emp: string, id: number) => cambiar((e) => { const a = e.avisos.find((x) => x.id === id); if (a && !a.leidos.includes(emp)) a.leidos.push(emp); });
 export const verNotificaciones = (emp: string) => cambiar((e) => { e.notificaciones.forEach((n) => { if (n.emp === emp) n.vista = true; }); });
 
 /* ---------- Acciones de RH ---------- */
 
-export function resolver(id: number, aprobar: boolean, respuesta: string) {
+/** Horas finales que RH confirma al aprobar; lo que no cambia se deja igual. */
+export type Ajustes = Partial<Record<TipoMarca, number>>;
+
+export function resolver(id: number, aprobar: boolean, respuesta: string, ajustes: Ajustes = {}) {
   cambiar((e) => {
     const p = e.peticiones.find((x) => x.id === id);
     if (!p || p.estado !== "pendiente") return;
     Object.assign(p, { estado: aprobar ? "aprobada" : "rechazada", respuesta, resuelta: e.ahora });
-    const marca = e.marcas.find((m) => m.id === p.marcaId);
-    if (p.tipo === "zona" && marca) marca.estado = aprobar ? "ok" : "rechazada";
-    if (p.tipo === "correccion" && aprobar && p.marca && p.min !== undefined) {
-      // La original no se borra: queda marcada como reemplazada.
-      const anterior = e.marcas.filter((m) => m.emp === p.emp && m.fecha === p.fecha && m.tipo === p.marca && (m.estado === "ok" || m.estado === "por_revisar")).at(-1);
-      if (anterior) {
-        anterior.estado = "reemplazada";
-        e.peticiones.forEach((x) => { if (x.marcaId === anterior.id && x.estado === "pendiente") Object.assign(x, { estado: "aprobada", respuesta: "Se corrigió con otra petición.", resuelta: e.ahora }); });
+    const pedida = e.marcas.find((m) => m.id === p.marcaId);
+    if (pedida) pedida.estado = aprobar ? "ok" : "rechazada";
+
+    const cambios: string[] = [];
+    if (aprobar && p.tipo !== "justificante") {
+      const finales: Ajustes = p.tipo === "correccion" && p.marca && p.min !== undefined ? { [p.marca]: p.min, ...ajustes } : ajustes;
+      for (const [tipo, min] of Object.entries(finales) as [TipoMarca, number][]) {
+        const vigente = marcaVigente(e, p.emp, p.fecha, tipo, p.marca === tipo ? p.min : undefined);
+        const distinta = p.marca === tipo ? min !== p.min : min !== vigente?.min;
+        if (distinta) cambios.push(`${TEXTO_MARCA[tipo].toLowerCase()} ${hora(min)}`);
+        if (vigente?.min === min) continue;
+        if (vigente) {
+          // La original no se borra: queda marcada como reemplazada.
+          vigente.estado = "reemplazada";
+          e.peticiones.forEach((x) => { if (x.marcaId === vigente.id && x.estado === "pendiente") Object.assign(x, { estado: "aprobada", respuesta: "Se corrigió con otra petición.", resuelta: e.ahora }); });
+        }
+        e.marcas.push({ id: e.sig++, emp: p.emp, fecha: p.fecha, tipo, min, estado: "ok", corregida: true });
       }
-      e.marcas.push({ id: e.sig++, emp: p.emp, fecha: p.fecha, tipo: p.marca, min: p.min, estado: "ok", corregida: true });
+      if (cambios.length) p.ajuste = cambios.join(", ");
+      if (pedida?.estado === "ok" && p.tipo === "correccion") pedida.corregida = true;
     }
     const que = { correccion: "Tu corrección", zona: "Tu checada fuera de zona", justificante: "Tu justificante" }[p.tipo];
-    notificar(e, p.emp, `${que} del ${fechaCorta(p.fecha)} fue ${p.tipo === "justificante" ? (aprobar ? "aceptado" : "rechazado") : aprobar ? "aprobada" : "rechazada"}.`, `dia:${p.fecha}`);
+    const como = p.tipo === "justificante" ? (aprobar ? "aceptado" : "rechazado") : aprobar ? "aprobada" : "rechazada";
+    notificar(e, p.emp, `${que} del ${fechaCorta(p.fecha)} fue ${como}${cambios.length ? ` con cambios: ${cambios.join(", ")}` : "."}`, `dia:${p.fecha}`);
   });
 }
 
