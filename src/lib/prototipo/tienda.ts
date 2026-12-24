@@ -53,6 +53,7 @@ export type Estado = {
 
 export type Tallas = { camisa: string; polo: string; pantalon: string; calzado: string; chaleco: string; casco: string };
 export type Empleado = {
+  relleno?: boolean; // persona inventada para probar con una empresa grande
   id: string; nombre: string; puesto: string; servicio: string; cliente: string; curp: string; telefono: string; lugar: string; ingreso: string;
   area: string; encargado?: boolean; // hace el horario de su área
   tallas: Tallas; rostro: boolean; baja?: string; // fecha en que dejó la empresa
@@ -532,7 +533,8 @@ export const anotarDescarga = (emp: string, quien: string, que: string) => cambi
 
 /** Los demás empleados de ejemplo checan solos conforme avanza el reloj, para que RH vea movimiento. */
 function simularEquipo(e: Estado, antes: number) {
-  INICIALES.forEach(([emp], i) => {
+  e.empleados.forEach(({ id: emp, relleno }, i) => {
+    if (!relleno && !INICIALES.some(([x]) => x === emp)) return; // a quien se da de alta en la prueba no se le inventan checadas
     if (emp === YO || emp === e.yo || emp === e.encargado || !celularActivo(e.accesos[emp]) || empleadoDe(e, emp).baja) return;
     for (let f = sumaDias(fechaDe(antes), -1); f <= fechaDe(e.ahora); f = sumaDias(f, 1)) {
       const t = turnoDe(e, emp, f);
@@ -571,6 +573,25 @@ export const ponerInternet = (si: boolean) => cambiar((e) => { e.internet = si; 
 export const verIngreso = (si: boolean) => cambiar((e) => { e.ingreso = si; if (si && !invitacionVigente(e, e.yo)) nuevaInvitacion(e, e.yo); });
 /** Cambia de trabajador; si no tiene celular ligado, empieza por el primer ingreso. */
 export const verComo = (emp: string) => cambiar((e) => { e.yo = emp; e.ingreso = !celularActivo(e.accesos[emp]); });
+/** Llena la empresa de ejemplo hasta tener `total` personas, repartidas en más áreas, para probarla en grande. */
+export const llenarEmpresa = (total = 300) => cambiar((e) => {
+  const bases = ["cortes", "postres", "desayunos", "comisariato"], sedes = ["Norte", "Sur", "Centro"], copia = <T,>(x: T): T => structuredClone(x);
+  const nombres = ["Alma", "Benito", "Clara", "David", "Elsa", "Félix", "Gloria", "Iván", "Jimena", "Kevin", "Lucía", "Mario", "Nadia", "Oscar", "Paula", "Ramiro", "Silvia", "Teo", "Vera", "Yair"];
+  const apellidos = ["Aguilar", "Bravo", "Cárdenas", "Duarte", "Escobar", "Flores", "Garza", "Herrera", "Juárez", "Lozano", "Medina", "Navarro", "Ortega", "Ponce", "Quiroz", "Rangel"];
+  const nuevas = sedes.flatMap((s) => bases.map((b) => ({ id: `${b}-${s.toLowerCase()}`, nombre: `${areaDe(e, b)} ${s}`, base: b }))).filter((a) => !e.areas.some((x) => x.id === a.id));
+  if (!nuevas.length) return;
+  nuevas.forEach(({ id, nombre, base }) => { e.areas.push({ id, nombre }); e.cobertura[id] = Object.fromEntries(Object.entries(e.cobertura[base] ?? {}).map(([t, dias]) => [t, dias.map((n) => n * 4)])); });
+  const cuantos = Math.max(0, total - activos(e).length), desde = Number(siguienteNumero(e).slice(1)), marcas = [...e.marcas];
+  for (let k = 0; k < cuantos; k++) {
+    const area = nuevas[k % nuevas.length], ronda = Math.floor(k / nuevas.length), modelos = RESTAURANTE.map(([a], i) => ({ a, id: INICIALES[i + 8][0] })).filter((x) => x.a === area.base);
+    const de = modelos[ronda % modelos.length].id, m = empleadoDe(e, de), id = `D${String(desde + k).padStart(3, "0")}`, jefe = ronda === 0;
+    e.empleados.push({ ...copia(m), id, nombre: `${nombres[k % 20]} ${apellidos[(k + Math.floor(k / 80)) % 16]}`, puesto: jefe || !m.encargado ? m.puesto : "Auxiliar", encargado: jefe || undefined, area: area.id, baja: undefined, relleno: true });
+    e.accesos[id] = { ...copia(e.accesos[de]), invitacion: undefined };
+    e.pedidos[id] = [];
+    e.horarios[id] = Object.fromEntries(["2027-01-04", "2027-01-11"].map((l) => [l, { dias: (SEMILLA.horarios[de][l].dias ?? []).map((t) => hacerTurno(tramosDe(t).map((b) => ({ ...b, area: area.id })), LUGARES[0])), actualizado: SEMILLA.horarios[de][l].actualizado }]));
+    marcas.filter((x) => x.emp === de && x.estado === "ok").forEach((x) => e.marcas.push({ ...x, id: e.sig++, emp: id }));
+  }
+});
 export const reiniciar = () => cambiar((e) => { Object.assign(e, inicial()); });
 
 export { semanaDe };

@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Eraser, Plus, Undo2 } from "lucide-react";
+import { Check, ChevronDown, Eraser, Plus, Undo2 } from "lucide-react";
 import { TOPE_SEMANAL, areaDe, editarEmpleado, empleadoDe, minutosTurno, tramosDe, type Empleado, type Estado, type TurnoGuardado } from "@/lib/prototipo/tienda";
 import { asignar, cobertura, copiarSemana, corto, crearTurno, equipoDe, estadoArea, fotoDe, guardarPlantilla, huecos, ocupado, pedirGente, pedirPrestamo, prestadosA, publicarArea, rellenar, restaurar, revisar, semanaEnCurso, usarPlantilla, type Celda, type Foto, type Quien } from "@/lib/prototipo/horarios";
-import { diaCorto, duracion, fechaDe, fechaLarga, hora, numDia, semanaDe, sumaDias } from "@/lib/prototipo/tiempo";
+import { diaCorto, duracion, fechaDe, fechaLarga, hora, numDia, plano, semanaDe, sumaDias } from "@/lib/prototipo/tiempo";
 import { EditorTurno, OtroHorario, type Cambio } from "./editor-turno";
 import { BOTON, CAMPO, TURNO, TURNO_ELEGIDO, VERDE } from "./estilos";
 
@@ -27,12 +27,20 @@ export function Cuadricula({ e, area, lunes, quien, compacto: celular }: { e: Es
   const [fotos, setFotos] = useState<Foto[]>([]), [aviso, setAviso] = useState<{ texto: string; alerta?: boolean } | null>(null), [panel, setPanel] = useState<"" | "plantilla" | "prestamo" | "gente">("");
   // Rellenar: un turno elegido (null es descanso) que se pone con cada toque o arrastrando.
   const [modo, setModo] = useState<"persona" | "turno">("persona"), [pincel, setPincel] = useState<{ ini: number; fin: number } | null>(() => e.turnos[0]), [doble, setDoble] = useState(false), [creando, setCreando] = useState(false);
+  const [buscar, setBuscar] = useState(""), [puesto, setPuesto] = useState(""), [soloSin, setSoloSin] = useState(false), [movidos, setMovidos] = useState<string[]>([]);
+  const barra = useRef<HTMLElement>(null), [alto, setAlto] = useState(0); // la fila de días se queda debajo de la barra de turnos
   const llenando = modo === "turno" && !pasada, trazo = useRef<"poner" | "sumar" | "quitar" | null>(null), porMouse = useRef(false);
   useEffect(() => {
     const soltar = () => { trazo.current = null; };
     window.addEventListener("pointerup", soltar);
     return () => window.removeEventListener("pointerup", soltar);
   }, []);
+  useEffect(() => {
+    if (!llenando || !barra.current) { setAlto(0); return; }
+    const o = new ResizeObserver(([x]) => setAlto(x.borderBoxSize[0].blockSize));
+    o.observe(barra.current);
+    return () => o.disconnect();
+  }, [llenando]);
   const esPincel = (b: { ini: number; fin: number }) => llenando && !!pincel && b.ini === pincel.ini && b.fin === pincel.fin;
   const tiene = (x: Empleado, i: number) => tramosDe(semanaEnCurso(e, x.id, lunes)[i]).some((b) => (b.area ?? x.area) === x.area && esPincel(b));
   const estado = estadoArea(e, area, lunes), vacia = !pasada && equipo.length > 0 && equipo.every((x) => !semanaEnCurso(e, x.id, lunes).some(Boolean));
@@ -52,6 +60,23 @@ export function Cuadricula({ e, area, lunes, quien, compacto: celular }: { e: Es
     aplicar(dias.map((i) => [x.id, i]), como);
   }
   const deshacer = () => { restaurar(lunes, fotos.at(-1)!); setFotos(fotos.slice(0, -1)); setAviso(null); };
+  // Con mucha gente: buscar, filtrar y agrupar (por área, o por puesto dentro de un área).
+  const grande = equipo.length > 15, puestos = grande ? [...new Set(equipo.map((x) => x.puesto))].sort() : [];
+  const sinTurno = grande ? equipo.filter((x) => !semanaEnCurso(e, x.id, lunes).some(Boolean)).length : 0;
+  const visibles = equipo.filter((x) => (!puesto || x.puesto === puesto) && (!soloSin || !semanaEnCurso(e, x.id, lunes).some(Boolean)) && plano(`${x.nombre} ${x.puesto}`).includes(plano(buscar.trim())));
+  const filtrando = !!buscar.trim() || !!puesto || soloSin, grupoDe = (x: Empleado) => (area ? x.puesto : areaDe(e, x.area));
+  const grupos = grande ? [...new Set(visibles.map(grupoDe))].map((nombre) => ({ nombre, gente: visibles.filter((x) => grupoDe(x) === nombre) })) : [];
+  const abierto = (g: string) => (filtrando && visibles.length <= 40) || (equipo.length <= 40 ? !movidos.includes(g) : movidos.includes(g));
+  const mover = (g: string) => setMovidos(movidos.includes(g) ? movidos.filter((y) => y !== g) : [...movidos, g]);
+  const libresEn = (gente: Empleado[], i: number) => gente.filter((x) => !semanaEnCurso(e, x.id, lunes)[i]);
+  /** Pone el turno a todo el grupo ese día, sin tocar a quien ya tiene uno. */
+  function llenarGrupo(g: { nombre: string; gente: Empleado[] }, i: number) {
+    const quienes = libresEn(g.gente, i);
+    if (!quienes.length || !pincel) return;
+    recordar();
+    rellenar(lunes, quienes.map((x) => [x.id, i]), pincel, "poner");
+    setAviso({ texto: `${corto(pincel)} a ${quienes.length} de ${g.nombre} el ${diaCorto(fechas[i]).toLowerCase()} ${numDia(fechas[i])}.` });
+  }
   const libres = [0, 1, 2, 3, 4, 5, 6].filter((i) => fechas[i] >= hoy), entreSemana = libres.filter((i) => i < 5);
 
   function guardar(c: Cambio) {
@@ -118,6 +143,40 @@ export function Cuadricula({ e, area, lunes, quien, compacto: celular }: { e: Es
     );
   };
 
+  const cabezaGrupo = (g: { nombre: string; gente: Empleado[] }) => (
+    <button type="button" aria-expanded={abierto(g.nombre)} onClick={() => mover(g.nombre)} className={`flex min-h-11 w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-md text-left hover:bg-white/10 ${compacto && !porDia ? "px-0.5 text-xs" : "px-2 text-sm"}`}>
+      <ChevronDown size={16} aria-hidden className={`shrink-0 text-neutral-400 ${abierto(g.nombre) ? "" : "-rotate-90"}`} />
+      <span className="min-w-0"><span className="block truncate font-semibold">{g.nombre}</span><span className="block text-xs text-neutral-400">{g.gente.length}{compacto && !porDia ? "" : g.gente.length === 1 ? " persona" : " personas"}</span></span>
+    </button>
+  );
+  const filaGrupo = (g: { nombre: string; gente: Empleado[] }) => (
+    <div key={g.nombre}>
+      <div role="row" className={`grid ${cols} items-stretch gap-1 border-t border-white/[0.12] bg-white/[0.04] py-1`}>
+        <div role="rowheader" className="min-w-0">{cabezaGrupo(g)}</div>
+        {fechas.map((f, i) => {
+          const n = g.gente.filter((x) => (llenando && pincel ? tiene(x, i) : semanaEnCurso(e, x.id, lunes)[i])).length, faltan = libresEn(g.gente, i).length, puede = llenando && !!pincel && f >= hoy && faltan > 0;
+          return puede
+            ? <button key={f} type="button" onClick={() => llenarGrupo(g, i)} title={`Poner este turno a los ${faltan} que no tienen el ${diaCorto(f).toLowerCase()} ${numDia(f)}`} aria-label={`${g.nombre}, ${diaCorto(f)} ${numDia(f)}: poner a ${faltan} sin turno`} className="flex min-h-11 min-w-0 cursor-pointer flex-col items-center justify-center rounded-md border border-dashed border-white/20 text-sm hover:bg-white/10"><span className={n ? "font-semibold text-emerald-200" : "text-neutral-500"}>{n}</span><span className="text-[11px] leading-3 text-neutral-400">+{faltan}</span></button>
+            : <p key={f} title={`${n} ${n === 1 ? "persona" : "personas"}`} className={`flex items-center justify-center text-sm ${n ? "text-neutral-200" : "text-neutral-600"} ${f < hoy ? "opacity-60" : ""}`}>{n}</p>;
+        })}
+        {!compacto && <span />}
+      </div>
+      {abierto(g.nombre) && g.gente.map((x) => fila(x))}
+    </div>
+  );
+  const renglonGrupo = (g: { nombre: string; gente: Empleado[] }) => {
+    const n = g.gente.filter((x) => (llenando && pincel ? tiene(x, dia) : semanaEnCurso(e, x.id, lunes)[dia])).length, faltan = libresEn(g.gente, dia).length;
+    return (
+      <li key={g.nombre} className="border-t border-white/[0.12] first:border-t-0">
+        <div className="flex items-center gap-2 bg-white/[0.04] py-1 pr-3 pl-1">
+          <div className="min-w-0 flex-1">{cabezaGrupo(g)}</div>
+          {llenando && pincel && faltan > 0 && fechas[dia] >= hoy ? <button type="button" onClick={() => llenarGrupo(g, dia)} className="min-h-11 shrink-0 cursor-pointer px-1 text-sm text-emerald-400">Poner a {faltan} sin turno</button> : <span className="shrink-0 text-sm text-neutral-400">{n} {llenando && pincel ? "con este turno" : n === 1 ? "trabaja" : "trabajan"}</span>}
+        </div>
+        {abierto(g.nombre) && <ul>{g.gente.map((x) => renglon(x))}</ul>}
+      </li>
+    );
+  };
+
   return (
     <div ref={caja} className="flex flex-col gap-4">
       {vacia && (
@@ -133,7 +192,7 @@ export function Cuadricula({ e, area, lunes, quien, compacto: celular }: { e: Es
       {pasada && <p className="text-sm text-neutral-400">Semana pasada: solo se puede consultar.</p>}
       {!pasada && equipo.length > 0 && <div role="group" aria-label="Cómo llenar el horario" className={`grid grid-cols-2 gap-1 rounded-xl border border-white/10 p-1 ${compacto ? "" : "max-w-md"}`}>{([["persona", "Persona por persona"], ["turno", "Rellenar con un turno"]] as const).map(([k, t]) => <button key={k} type="button" aria-pressed={modo === k} onClick={() => { setModo(k); setAviso(null); }} className={`min-h-10 cursor-pointer rounded-lg px-1 text-sm ${modo === k ? "bg-white/15 font-semibold" : "text-neutral-400"}`}>{t}</button>)}</div>}
       {llenando && equipo.length > 0 && (
-        <section aria-label="Turno para rellenar" className={`sticky z-20 flex flex-col gap-1 rounded-2xl border border-white/15 bg-[#161616] p-3 ${celular ? "top-0" : "top-16 md:top-0"}`}>
+        <section ref={barra} aria-label="Turno para rellenar" className={`sticky z-10 flex flex-col gap-1 rounded-2xl border border-white/15 bg-[#161616] p-3 ${celular ? "top-0" : "top-16 md:top-0"}`}>
           <div className={`flex gap-2 ${compacto ? "-mx-3 overflow-x-auto px-3 [scrollbar-width:none]" : "flex-wrap"}`}>
             {e.turnos.map((t) => <button key={t.id} type="button" aria-pressed={esPincel(t)} onClick={() => { setPincel(t); setCreando(false); }} className={`${PINCEL} ${esPincel(t) ? "border-emerald-400 bg-emerald-400/20 font-semibold text-emerald-200" : "border-white/15 hover:bg-white/5"}`}>{hora(t.ini)} a {hora(t.fin)}</button>)}
             <button type="button" aria-pressed={!pincel} onClick={() => { setPincel(null); setCreando(false); }} className={`${PINCEL} flex items-center gap-2 ${pincel ? "border-white/15 hover:bg-white/5" : "border-emerald-400 bg-emerald-400/20 font-semibold text-emerald-200"}`}><Eraser size={16} aria-hidden /> Descanso</button>
@@ -144,7 +203,7 @@ export function Cuadricula({ e, area, lunes, quien, compacto: celular }: { e: Es
             <label className={`flex min-h-11 cursor-pointer items-center gap-2 text-sm ${pincel ? "" : "invisible"}`}><input type="checkbox" checked={doble} onChange={() => setDoble(!doble)} className="size-5 accent-emerald-400" /> Sumar como doble</label>
             <button type="button" disabled={!fotos.length} onClick={deshacer} className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-emerald-400 disabled:cursor-default disabled:text-neutral-500"><Undo2 size={16} aria-hidden /> Deshacer</button>
           </div>
-          {aviso?.alerta && <p role="alert" className="pb-1 text-sm text-amber-300">{aviso.texto}</p>}
+          {aviso && <p role="status" className={`pb-1 text-sm ${aviso.alerta ? "text-amber-300" : "text-neutral-300"}`}>{aviso.texto}</p>}
         </section>
       )}
       {!pasada && !porDia && <p className="text-sm text-neutral-400">{!llenando ? "Toca un día para poner o cambiar el turno. Toca un nombre para llenar varios días." : `${celular ? "Toca" : "Toca o arrastra sobre"} los días para ponerlo; toca otra vez para quitarlo. Con el nombre se llena de lunes a viernes.`}</p>}
@@ -157,21 +216,31 @@ export function Cuadricula({ e, area, lunes, quien, compacto: celular }: { e: Es
         </div>
       )}
 
+      {grande && (
+        <div className="flex flex-wrap gap-2">
+          <input type="search" aria-label="Buscar en el horario" value={buscar} onChange={(ev) => setBuscar(ev.target.value)} placeholder="Buscar nombre o puesto" className={`${CAMPO} w-full sm:w-64`} />
+          <select aria-label="Filtrar por puesto" value={puesto} onChange={(ev) => setPuesto(ev.target.value)} className={`${CAMPO} flex-1 sm:flex-none`}><option value="">Todos los puestos</option>{puestos.map((p) => <option key={p}>{p}</option>)}</select>
+          {(sinTurno > 0 || soloSin) && !vacia && <button type="button" aria-pressed={soloSin} onClick={() => setSoloSin(!soloSin)} className={`${BOTON} ${soloSin ? "border-emerald-400 bg-emerald-400/10 font-semibold" : ""}`}>Sin turno ({sinTurno})</button>}
+          {!filtrando && <button type="button" onClick={() => setMovidos(grupos.every((g) => abierto(g.nombre)) === (equipo.length <= 40) ? grupos.map((g) => g.nombre) : [])} className={BOTON}>{grupos.every((g) => abierto(g.nombre)) ? "Cerrar grupos" : "Abrir grupos"}</button>}
+        </div>
+      )}
+      {equipo.length > 0 && visibles.length === 0 && <p className="rounded-2xl border border-white/10 p-6 text-center text-sm text-neutral-400">Nadie coincide con la búsqueda.</p>}
+
       {equipo.length === 0 ? <p className="rounded-2xl border border-white/10 p-6 text-center text-sm text-neutral-400">Esta área no tiene gente. Asígnala desde la ficha de cada empleado.</p> : porDia ? (
         <>
           <div className="grid grid-cols-7 gap-1">
             {fechas.map((f, i) => <button key={f} type="button" aria-pressed={dia === i} aria-label={`Ver ${fechaLarga(f)}`} onClick={() => setDia(i)} className={`relative min-h-14 cursor-pointer rounded-xl text-center text-xs ${dia === i ? "bg-white/15" : "hover:bg-white/5"} ${f === hoy ? "text-emerald-400" : "text-neutral-400"} ${f < hoy ? "opacity-50" : ""}`}>{diaCorto(f)}<span className="block text-base font-semibold text-neutral-100">{numDia(f)}</span>{!vacia && pendientes.some((h) => h.i === i) && <span title="Falta gente" className="absolute top-1.5 right-1.5 size-2 rounded-full bg-red-400" />}</button>)}
           </div>
-          <ul className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03]">{equipo.map((x) => renglon(x))}{prestados.map((x) => renglon(x, true))}</ul>
+          <ul className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03]">{grande ? grupos.map(renglonGrupo) : equipo.map((x) => renglon(x))}{prestados.map((x) => renglon(x, true))}</ul>
         </>
       ) : (
         <div role="grid" aria-label="Horario de la semana" className={`rounded-2xl border border-white/10 bg-white/[0.02] ${compacto ? "-mx-2 px-1.5 pb-1" : "px-2 pb-2"}`}>
-          <div role="row" className={`grid ${cols} gap-1 py-1`}>
+          <div role="row" style={{ marginTop: 0, top: `calc(var(--tope) + ${alto}px)` }} className={`sticky z-[9] grid rounded-t-2xl bg-[#0d0d0d] ${cols} gap-1 py-1 ${celular ? "[--tope:0px]" : "[--tope:4rem] md:[--tope:0px]"}`}>
             <span />
             {fechas.map((f, i) => <span key={f} role="columnheader" className={`flex min-h-11 flex-col justify-center rounded-md text-center text-xs leading-4 ${f === hoy ? "font-semibold text-emerald-400" : "text-neutral-400"}`}>{diaCorto(f)}<span className="block text-sm text-neutral-200">{numDia(f)}</span>{delPincel && llenando && delPincel[i].pide > 0 && <span className={`block ${delPincel[i].hay < delPincel[i].pide ? "font-semibold text-neutral-100" : "text-neutral-500"}`}>{delPincel[i].hay} de {delPincel[i].pide}</span>}</span>)}
             {!compacto && <span className="flex items-center justify-end pr-3 text-xs text-neutral-400">Horas</span>}
           </div>
-          {equipo.map((x) => fila(x))}
+          {grande ? grupos.map(filaGrupo) : equipo.map((x) => fila(x))}
           {prestados.map((x) => fila(x, true))}
         </div>
       )}
@@ -181,7 +250,7 @@ export function Cuadricula({ e, area, lunes, quien, compacto: celular }: { e: Es
       {notas.length > 0 && (
         <details className="rounded-2xl border border-white/10 bg-white/[0.02] p-4 text-sm" open={!compacto && notas.length < 6}>
           <summary className="cursor-pointer font-semibold">{notas.length} {notas.length === 1 ? "cosa" : "cosas"} por revisar</summary>
-          <ul className="mt-2 flex flex-col gap-1">{notas.map((n, i) => <li key={i}><strong className="font-semibold">{n.nombre}</strong> {n.texto}</li>)}</ul>
+          <ul className="mt-2 flex max-h-72 flex-col gap-1 overflow-y-auto">{notas.map((n, i) => <li key={i}><strong className="font-semibold">{n.nombre}</strong> {n.texto}</li>)}</ul>
         </details>
       )}
 
@@ -245,8 +314,8 @@ function Plantillas({ lista, usar, guardar }: { lista: Estado["plantillas"]; usa
 
 function Prestar({ e, area, lunes, listo }: { e: Estado; area: string; lunes: string; listo: () => void }) {
   const fechas = semanaDe(lunes).filter((f) => f >= fechaDe(e.ahora));
-  const [fecha, setFecha] = useState(fechas[0]), [turno, setTurno] = useState(e.turnos[0].id);
-  const t: TurnoGuardado = e.turnos.find((x) => x.id === turno)!, otros = equipoDe(e, null).filter((x) => x.area !== area).map((x) => ({ x, donde: ocupado(e, x.id, fecha, t), pedido: e.prestamos.some((p) => p.emp === x.id && p.fecha === fecha && p.turno === turno && p.estado === "pendiente") })).sort((a, b) => Number(!!a.donde) - Number(!!b.donde));
+  const [fecha, setFecha] = useState(fechas[0]), [turno, setTurno] = useState(e.turnos[0].id), [buscar, setBuscar] = useState("");
+  const t: TurnoGuardado = e.turnos.find((x) => x.id === turno)!, otros = equipoDe(e, null).filter((x) => x.area !== area && plano(`${x.nombre} ${x.puesto} ${areaDe(e, x.area)}`).includes(plano(buscar.trim()))).map((x) => ({ x, donde: ocupado(e, x.id, fecha, t), pedido: e.prestamos.some((p) => p.emp === x.id && p.fecha === fecha && p.turno === turno && p.estado === "pendiente") })).sort((a, b) => Number(!!a.donde) - Number(!!b.donde));
   return (
     <section className="rounded-2xl border border-white/15 p-4">
       <h3 className="font-semibold">Pedir gente prestada</h3>
@@ -254,6 +323,7 @@ function Prestar({ e, area, lunes, listo }: { e: Estado; area: string; lunes: st
       <div className="mt-3 flex flex-wrap gap-3">
         <label className="flex flex-col gap-1 text-sm text-neutral-300">Día<select value={fecha} onChange={(ev) => setFecha(ev.target.value)} className={CAMPO}>{fechas.map((f) => <option key={f} value={f}>{diaCorto(f)} {numDia(f)}</option>)}</select></label>
         <label className="flex flex-col gap-1 text-sm text-neutral-300">Turno<select value={turno} onChange={(ev) => setTurno(ev.target.value)} className={CAMPO}>{e.turnos.map((x) => <option key={x.id} value={x.id}>{corto(x)}</option>)}</select></label>
+        <label className="flex flex-1 flex-col gap-1 text-sm text-neutral-300">Buscar<input type="search" value={buscar} onChange={(ev) => setBuscar(ev.target.value)} placeholder="Nombre, puesto o área" className={CAMPO} /></label>
       </div>
       <ul className="mt-3 max-h-72 divide-y divide-white/10 overflow-y-auto">
         {otros.map(({ x, donde, pedido }) => (

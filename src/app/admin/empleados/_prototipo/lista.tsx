@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { ChevronRight, Plus } from "lucide-react";
 import { Etiqueta, Titulo } from "@/components/ui";
 import { areaDe, celularActivo, docsPorEntregar, fichaPorAbrir, pedirFicha, useTienda, type Empleado, type Estado } from "@/lib/prototipo/tienda";
-import { fechaDe, lunesDe, sumaDias } from "@/lib/prototipo/tiempo";
+import { fechaDe, lunesDe, plano, sumaDias } from "@/lib/prototipo/tiempo";
 import { VERDE } from "./celular";
 import { Alta } from "./alta";
 import { Ficha } from "./ficha";
@@ -34,8 +34,9 @@ export function Lista() {
     window.addEventListener("xayac:menu", alMenu);
     return () => window.removeEventListener("xayac:menu", alMenu);
   }, []);
+  const [limite, setLimite] = useState(50); // de 50 en 50, para empresas grandes
   const [ver, setVer] = useState<"activos" | "celular" | "bajas" | "todos">("activos");
-  const lista = e.empleados.filter((x) => (ver === "todos" || (ver === "bajas") === !!x.baja) && (ver !== "celular" || !celularActivo(e.accesos[x.id])) && `${x.nombre} ${x.id} ${x.puesto} ${x.servicio} ${areaDe(e, x.area)}`.toLowerCase().includes(buscar.trim().toLowerCase()));
+  const lista = e.empleados.filter((x) => (ver === "todos" || (ver === "bajas") === !!x.baja) && (ver !== "celular" || !celularActivo(e.accesos[x.id])) && plano(`${x.nombre} ${x.id} ${x.puesto} ${x.servicio} ${areaDe(e, x.area)}`).includes(plano(buscar.trim())));
   if (vista === "alta") return <Alta e={e} salir={(emp) => setVista(emp ?? "lista")} />;
   if (e.empleados.some((x) => x.id === vista)) return <Ficha key={vista} e={e} emp={vista} volver={() => setVista("lista")} />;
   return (
@@ -49,7 +50,7 @@ export function Lista() {
       <select aria-label="Mostrar" value={ver} onChange={(ev) => setVer(ev.target.value as typeof ver)} className="min-h-11 rounded-lg border border-white/15 bg-[#111] px-3 text-sm"><option value="activos">Activos</option><option value="celular">Sin celular</option><option value="bajas">Bajas</option><option value="todos">Todos</option></select>
       </div>
       <ul className="divide-y divide-white/10 rounded-2xl border border-white/10 bg-white/[0.03]">
-        {lista.map((x) => {
+        {lista.slice(0, limite).map((x) => {
           const p = pendientesDe(e, x);
           return (
             <li key={x.id}>
@@ -63,6 +64,7 @@ export function Lista() {
         })}
         {lista.length === 0 && <li className="p-6 text-center text-sm text-neutral-400">Nadie coincide con esa búsqueda.</li>}
       </ul>
+      {lista.length > limite && <button type="button" onClick={() => setLimite(limite + 50)} className="mt-3 min-h-11 w-full cursor-pointer rounded-xl border border-white/15 text-sm hover:bg-white/5">Ver más ({limite} de {lista.length})</button>}
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Check, Plus, X } from "lucide-react";
 import { activos, areaDe, empleadoDe, tramosDe, type Estado, type Tramo } from "@/lib/prototipo/tienda";
 import { corto, crearTurno, encima, equipoDe, semanaEnCurso, type Quien } from "@/lib/prototipo/horarios";
-import { DIA, deCampo, diaCorto, fechaDe, hora, numDia, semanaDe } from "@/lib/prototipo/tiempo";
+import { DIA, deCampo, diaCorto, fechaDe, hora, numDia, plano, semanaDe } from "@/lib/prototipo/tiempo";
 import { BOTON, CAMPO, VERDE } from "./estilos";
 
 export type Cambio = { emps: string[]; dias: number[]; bloques: Tramo[]; fijo: boolean };
@@ -22,7 +22,7 @@ export function EditorTurno({ e, area, lunes, emp, dia, quien, celular, cerrar, 
   const entreSemana = libres.filter((i) => i < 5);
   const [dias, setDias] = useState<number[]>(dia !== null ? [dia] : entreSemana.length ? entreSemana : libres);
   const [bloques, setBloques] = useState<Tramo[] | null>(() => { const p = delDia(true); return p.length ? p.map(({ ini, fin, funcion }) => ({ ini, fin, funcion })) : null; }); // null: aún no elige; []: descansa
-  const [otros, setOtros] = useState<string[]>([]), [fijo, setFijo] = useState(false), [segundo, setSegundo] = useState(false), [creando, setCreando] = useState<number | null>(null);
+  const [otros, setOtros] = useState<string[]>([]), [buscar, setBuscar] = useState(""), [fijo, setFijo] = useState(false), [segundo, setSegundo] = useState(false), [creando, setCreando] = useState<number | null>(null);
   const caja = useRef<HTMLDivElement>(null);
   useEffect(() => { caja.current?.focus({ preventScroll: true }); }, []);
 
@@ -78,7 +78,8 @@ export function EditorTurno({ e, area, lunes, emp, dia, quien, celular, cerrar, 
           {equipo.length > 0 && (
             <details className="border-t border-white/10 pt-3">
               <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium"><Plus size={16} aria-hidden className="text-emerald-400" /> Poner lo mismo a más personas{otros.length > 0 && ` (${otros.length})`}</summary>
-              <div className="mt-2 flex flex-wrap gap-2">{equipo.map((y) => <button key={y.id} type="button" aria-pressed={otros.includes(y.id)} onClick={() => { setOtros(alternar(otros, y.id)); setFijo(false); }} className={`min-h-11 cursor-pointer rounded-full border px-4 text-sm ${marcada(otros.includes(y.id))}`}>{y.nombre}</button>)}</div>
+              {equipo.length > 15 && <input type="search" aria-label="Buscar a quién más" value={buscar} onChange={(ev) => setBuscar(ev.target.value)} placeholder="Buscar nombre o puesto" className={`${CAMPO} mt-2 w-full`} />}
+              <div className="mt-2 flex flex-wrap gap-2">{equipo.filter((y) => otros.includes(y.id) || plano(`${y.nombre} ${y.puesto}`).includes(plano(buscar.trim()))).sort((a, b) => Number(otros.includes(b.id)) - Number(otros.includes(a.id))).slice(0, Math.max(15, otros.length + 8)).map((y) => <button key={y.id} type="button" aria-pressed={otros.includes(y.id)} onClick={() => { setOtros(alternar(otros, y.id)); setFijo(false); }} className={`min-h-11 cursor-pointer rounded-full border px-4 text-sm ${marcada(otros.includes(y.id))}`}>{y.nombre}</button>)}</div>
             </details>
           )}
         </div>

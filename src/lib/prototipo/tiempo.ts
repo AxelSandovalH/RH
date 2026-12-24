@@ -16,6 +16,8 @@ export const semanaDe = (lunes: string) => [0, 1, 2, 3, 4, 5, 6].map((i) => suma
 const mayus = (s: string) => s[0].toUpperCase() + s.slice(1);
 export const diaCorto = (f: string) => mayus(DIAS[utc(f).getUTCDay()].slice(0, 3));
 export const numDia = (f: string) => utc(f).getUTCDate();
+/** Para buscar sin importar acentos ni mayúsculas. */
+export const plano = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 export const fechaLarga = (f: string) => `${mayus(DIAS[utc(f).getUTCDay()])} ${numDia(f)} de ${MESES[utc(f).getUTCMonth()]}`;
 export const fechaCorta = (f: string) => `${numDia(f)} ${MESES[utc(f).getUTCMonth()].slice(0, 3)}`;
 export function rangoSemana(lunes: string) {

@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Etiqueta } from "@/components/ui";
-import { activos, useTienda, type Estado } from "@/lib/prototipo/tienda";
+import { activos, llenarEmpresa, useTienda, type Estado } from "@/lib/prototipo/tienda";
 import { crearArea, equipoDe, estadoArea, huecos, ponerVistoBueno, regresarArea, revisar } from "@/lib/prototipo/horarios";
-import { fechaDe, lunesDe, rangoSemana, sumaDias } from "@/lib/prototipo/tiempo";
+import { fechaDe, lunesDe, plano, rangoSemana, sumaDias } from "@/lib/prototipo/tiempo";
 import { Cuadricula } from "./cuadricula";
 import { BOTON, VERDE } from "./estilos";
 
@@ -28,7 +28,8 @@ export function Horarios() {
   const e = useTienda();
   const [lunes, setLunes] = useState(() => lunesDe(fechaDe(e.ahora)));
   const [ver, setVer] = useState<string>("areas"); // "areas" | "*" | id de área
-  const [nueva, setNueva] = useState("");
+  const [nueva, setNueva] = useState(""), [buscar, setBuscar] = useState(""), [pendientes, setPendientes] = useState(false);
+  const muchas = e.areas.length > 8, listas = e.areas.filter((a) => estadoArea(e, a.id, lunes) === "publicado").length;
   const area = e.areas.find((a) => a.id === ver);
   return (
     <>
@@ -50,8 +51,15 @@ export function Horarios() {
         </>
       ) : (
         <>
+          {muchas && (
+            <div className="mb-4 flex flex-wrap items-center gap-2">
+              <input type="search" aria-label="Buscar área o encargado" value={buscar} onChange={(ev) => setBuscar(ev.target.value)} placeholder="Buscar área o encargado" className="min-h-11 w-full rounded-lg border border-white/15 bg-[#111] px-3 text-base sm:w-64" />
+              <button type="button" aria-pressed={pendientes} onClick={() => setPendientes(!pendientes)} className={`${BOTON} ${pendientes ? "border-emerald-400 bg-emerald-400/10 font-semibold" : ""}`}>Solo sin publicar ({e.areas.length - listas})</button>
+              <p className="text-sm text-neutral-400 sm:ml-auto">{listas} de {e.areas.length} áreas publicadas</p>
+            </div>
+          )}
           <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {e.areas.map((a) => {
+            {e.areas.filter((a) => !muchas || ((!pendientes || estadoArea(e, a.id, lunes) !== "publicado") && plano(`${a.nombre} ${encargadosDe(e, a.id)}`).includes(plano(buscar.trim())))).map((a) => {
               const estado = ESTADO[estadoArea(e, a.id, lunes)], faltan = huecos(e, a.id, lunes).reduce((t, h) => t + h.falta, 0), notas = revisar(e, a.id, lunes).length, gente = equipoDe(e, a.id).length;
               return (
                 <li key={a.id}>
@@ -80,6 +88,12 @@ export function Horarios() {
               <p className="mt-2 text-neutral-400">El encargado se nombra en su ficha de empleado.</p>
             </section>
           </div>
+          {activos(e).length < 200 && (
+            <section className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-amber-300/50 p-4 text-sm">
+              <p><strong className="font-semibold">Prueba con una empresa grande.</strong> <span className="text-neutral-400">Agrega gente inventada hasta llegar a 300. Se quita con Empezar de cero, en Trabajador.</span></p>
+              <button type="button" onClick={() => llenarEmpresa(300)} className={BOTON}>Llenar con 300 trabajadores</button>
+            </section>
+          )}
         </>
       )}
     </>
