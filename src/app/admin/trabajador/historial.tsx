@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, Paperclip } from "lucide-react";
 import { Etiqueta, Tarjeta } from "@/components/ui";
-import { DIAS_CORRECCION, INICIO_REGISTROS, TEXTO_MARCA, YO, nombreDe, pedir, resumenDia, salidaPendiente, type Estado, type TipoMarca } from "@/lib/prototipo/tienda";
+import { DIAS_CORRECCION, INICIO_REGISTROS, TEXTO_MARCA, YO, enJornada, nombreDe, pedir, resumenDia, salidaPendiente, type Estado, type TipoMarca } from "@/lib/prototipo/tienda";
 import { aCampo, deCampo, diaCorto, diasEntre, duracion, fechaDe, fechaLarga, hora, lunesDe, momento, numDia, rangoSemana, semanaDe, sumaDias } from "@/lib/prototipo/tiempo";
 import { descargar } from "@/lib/prototipo/descargar";
 import { csvHistorial, pdfHistorial } from "@/lib/prototipo/reporte";
@@ -123,7 +123,7 @@ export function DetalleDia({ e, fecha, ir }: { e: Estado; fecha: string; ir: Ir 
         </section>
       ))}
 
-      {form === "correccion" && <FormCorreccion fecha={fecha} fin={d.turno?.fin ?? 1020} marca={d.j.entrada ? "salida" : "entrada"} cerrar={cerrar} />}
+      {form === "correccion" && <FormCorreccion e={e} fecha={fecha} fin={d.turno?.fin ?? 1020} marca={d.j.entrada ? "salida" : "entrada"} cerrar={cerrar} />}
       {form === "justificante" && <FormJustificante fecha={fecha} cerrar={cerrar} />}
       {!form && d.estado === "falta" && !justificando && <button type="button" onClick={() => setForm("justificante")} className={VERDE}>Subir justificante</button>}
       {!form && (aTiempo
@@ -133,12 +133,12 @@ export function DetalleDia({ e, fecha, ir }: { e: Estado; fecha: string; ir: Ir 
   );
 }
 
-function FormCorreccion({ fecha, fin, marca, cerrar }: { fecha: string; fin: number; marca: TipoMarca; cerrar: () => void }) {
+function FormCorreccion({ e, fecha, fin, marca, cerrar }: { e: Estado; fecha: string; fin: number; marca: TipoMarca; cerrar: () => void }) {
   const [tipo, setTipo] = useState<TipoMarca>(marca);
   const [cuando, setCuando] = useState(marca === "salida" ? aCampo(fin) : "08:00");
   const [motivo, setMotivo] = useState("");
   return (
-    <form onSubmit={(ev) => { ev.preventDefault(); pedir({ emp: YO, tipo: "correccion", fecha, marca: tipo, min: deCampo(cuando), motivo: motivo.trim() }); cerrar(); }} className="flex flex-col gap-4">
+    <form onSubmit={(ev) => { ev.preventDefault(); pedir({ emp: YO, tipo: "correccion", fecha, marca: tipo, min: enJornada(e, YO, fecha, deCampo(cuando)), motivo: motivo.trim() }); cerrar(); }} className="flex flex-col gap-4">
       <h2 className="text-xl font-semibold">Pedir corrección</h2>
       <label className="flex flex-col gap-2 font-medium">¿Qué hay que corregir?
         <select value={tipo} onChange={(ev) => setTipo(ev.target.value as TipoMarca)} className={CAMPO}>

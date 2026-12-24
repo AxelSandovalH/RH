@@ -1,15 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Moon } from "lucide-react";
 import { Etiqueta, Tarjeta, Vacio } from "@/components/ui";
-import { EMPLEADOS, LUGARES, TOPE_SEMANAL, copiarAnterior, guardarBorrador, minutosTurno, nombreDe, publicarSemana, useTienda, type Estado, type Turno } from "@/lib/prototipo/tienda";
-import { aCampo, deCampo, diaCorto, duracion, fechaDe, hora, lunesDe, momento, numDia, rangoSemana, semanaDe, sumaDias } from "@/lib/prototipo/tiempo";
+import { EMPLEADOS, LUGARES, TOPE_SEMANAL, copiarAnterior, esNocturno, guardarBorrador, minutosTurno, nombreDe, publicarSemana, useTienda, type Estado, type Turno } from "@/lib/prototipo/tienda";
+import { DIA, aCampo, deCampo, diaCorto, duracion, fechaDe, hora, lunesDe, momento, numDia, rangoSemana, semanaDe, sumaDias } from "@/lib/prototipo/tiempo";
 
 const BOTON = "min-h-11 cursor-pointer rounded-lg px-4 text-sm disabled:cursor-default disabled:opacity-40";
 const VERDE = `${BOTON} bg-emerald-400 font-semibold text-neutral-950 hover:bg-emerald-300`;
 const BORDE = `${BOTON} border border-white/15 hover:bg-white/5`;
 const VACIA: Turno[] = Array(7).fill(null);
+/** Si la salida es más temprano que la entrada, el turno termina al día siguiente. */
+const turno = (ini: number, fin: number, lugar: string): Turno => ({ ini, fin: fin < ini ? fin + DIA : fin, lugar });
 const total = (dias: Turno[]) => dias.reduce((t, d) => t + minutosTurno(d), 0);
 const corto = (min: number) => hora(min).replace(/ ([ap])\.m\./, "$1");
 
@@ -71,7 +73,7 @@ function Semana({ e }: { e: Estado }) {
               return (
                 <tr key={x.id} className={editando === x.id ? "bg-white/[0.05]" : ""}>
                   <td className="px-4 py-2"><p className="font-medium">{x.nombre}</p>{s?.borrador && <Etiqueta color="ambar">Sin publicar</Etiqueta>}</td>
-                  {dias.map((f, i) => <td key={f} className="px-2 py-2 whitespace-nowrap tabular-nums">{!t ? "" : t[i] ? <>{corto(t[i].ini)}<span className="block text-neutral-400">{corto(t[i].fin)}</span></> : <span className="text-neutral-500">Descansa</span>}</td>)}
+                  {dias.map((f, i) => <td key={f} className="px-2 py-2 whitespace-nowrap tabular-nums">{!t ? "" : t[i] ? <>{corto(t[i].ini)}<span className="flex items-center gap-1 text-neutral-400">{corto(t[i].fin)}{esNocturno(t[i]) && <Moon size={12} className="text-indigo-300" aria-label="del día siguiente" />}</span></> : <span className="text-neutral-500">Descansa</span>}</td>)}
                   <td className={`px-2 py-2 text-right whitespace-nowrap ${t && total(t) > TOPE_SEMANAL ? "text-amber-300" : ""}`}>{t ? duracion(total(t)) : "Sin horario"}</td>
                   <td className="px-4 py-2 text-right">{!pasada && <button type="button" onClick={() => setEditando(editando === x.id ? null : x.id)} className="min-h-11 cursor-pointer text-emerald-400">{t ? "Editar" : "Crear"}</button>}</td>
                 </tr>
@@ -94,7 +96,7 @@ function Editor({ e, emp, lunes, cerrar }: { e: Estado; emp: string; lunes: stri
   }, []);
   const poner = (i: number, t: Turno) => setDias(dias.map((d, k) => (k === i ? t : d)));
   const base = dias.find(Boolean) ?? { ini: 480, fin: 1020, lugar: LUGARES[0] };
-  const malo = dias.some((d) => d && !(d.fin > d.ini)), horas = total(dias);
+  const malo = dias.some((d) => d && (d.fin - d.ini) % DIA === 0), horas = total(dias);
   const campo = "min-h-11 rounded-lg border border-white/15 bg-[#111] px-2 disabled:opacity-40";
   const copiarLunes = () => setDias(dias.map((d, i) => (semanaDe(lunes)[i] < hoy ? d : i < 5 ? { ...base } : d)));
   return (
@@ -112,10 +114,12 @@ function Editor({ e, emp, lunes, cerrar }: { e: Estado; emp: string; lunes: stri
               </label>
               {d ? (
                 <>
-                  <input type="time" aria-label={`Entrada del ${diaCorto(f)}`} disabled={cerrado} value={aCampo(d.ini)} onChange={(ev) => ev.target.value && poner(i, { ...d, ini: deCampo(ev.target.value) })} className={campo} />
+                  <input type="time" aria-label={`Entrada del ${diaCorto(f)}`} disabled={cerrado} value={aCampo(d.ini)} onChange={(ev) => ev.target.value && poner(i, turno(deCampo(ev.target.value), d.fin % DIA, d.lugar))} className={campo} />
                   <span className="text-neutral-400">a</span>
-                  <input type="time" aria-label={`Salida del ${diaCorto(f)}`} disabled={cerrado} value={aCampo(d.fin)} onChange={(ev) => ev.target.value && poner(i, { ...d, fin: deCampo(ev.target.value) })} className={campo} />
+                  <input type="time" aria-label={`Salida del ${diaCorto(f)}`} disabled={cerrado} value={aCampo(d.fin)} onChange={(ev) => ev.target.value && poner(i, turno(d.ini, deCampo(ev.target.value), d.lugar))} className={campo} />
                   <select aria-label={`Lugar del ${diaCorto(f)}`} disabled={cerrado} value={d.lugar} onChange={(ev) => poner(i, { ...d, lugar: ev.target.value })} className={campo}>{LUGARES.map((l) => <option key={l}>{l}</option>)}</select>
+                  {esNocturno(d) && <span className="flex items-center gap-1.5 text-indigo-300"><Moon size={16} aria-hidden /> Nocturno, sale el {diaCorto(sumaDias(f, 1)).toLowerCase()} {numDia(sumaDias(f, 1))}</span>}
+                  {d.fin - d.ini > 720 && <span className="text-amber-300">Son {duracion(d.fin - d.ini)}: revisa las horas</span>}
                 </>
               ) : <span className="text-neutral-400">Descansa</span>}
               {cerrado && <span className="text-neutral-500">Ya pasó</span>}
@@ -125,9 +129,9 @@ function Editor({ e, emp, lunes, cerrar }: { e: Estado; emp: string; lunes: stri
       </ul>
       <p className={`mt-4 text-sm ${horas > TOPE_SEMANAL ? "text-amber-300" : "text-neutral-400"}`}>
         {duracion(horas)} de trabajo.{horas > TOPE_SEMANAL && ` Pasa del máximo ordinario de ${duracion(TOPE_SEMANAL)} en 2027: el resto sería tiempo extra.`}
-        <span className="block text-neutral-400">En turnos de más de 6 horas se descuenta 1 hora de comida.</span>
+        <span className="block text-neutral-400">En turnos de más de 6 horas se descuenta 1 hora de comida. Si la salida es más temprano que la entrada, el turno se toma como nocturno.</span>
       </p>
-      {malo && <p role="alert" className="mt-2 text-sm text-red-400">La salida debe ser después de la entrada.</p>}
+      {malo && <p role="alert" className="mt-2 text-sm text-red-400">La entrada y la salida no pueden ser a la misma hora.</p>}
       <div className="mt-4 flex flex-wrap gap-2">
         <button type="button" disabled={malo} onClick={() => { guardarBorrador(emp, lunes, dias); cerrar(); }} className={VERDE}>Guardar sin publicar</button>
         <button type="button" onClick={copiarLunes} className={BORDE}>Repetir de lunes a viernes</button>

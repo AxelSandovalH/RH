@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CircleCheck, CloudOff, MapPin, MapPinOff, ScanFace } from "lucide-react";
-import { TEXTO_MARCA, cambiarSalidaPedida, checar, resumenDia, type Estado, type Peticion, type TipoMarca, YO } from "@/lib/prototipo/tienda";
-import { aCampo, deCampo, duracion, fechaDe, hora, minDe } from "@/lib/prototipo/tiempo";
+import { CircleCheck, CloudOff, MapPin, MapPinOff, Moon, ScanFace } from "lucide-react";
+import { TEXTO_MARCA, cambiarSalidaPedida, checar, enJornada, esNocturno, jornadaActual, turnoDe, resumenDia, type Estado, type Peticion, type TipoMarca, YO } from "@/lib/prototipo/tienda";
+import { aCampo, deCampo, duracion, hora } from "@/lib/prototipo/tiempo";
 import { BORDE, CAMPO, Hoja, VERDE } from "./piezas";
 
 const VERBO: Record<TipoMarca, string> = { entrada: "Checar entrada", ini_descanso: "Iniciar descanso", fin_descanso: "Terminar descanso", salida: "Checar salida" };
@@ -11,7 +11,7 @@ const VERBO: Record<TipoMarca, string> = { entrada: "Checar entrada", ini_descan
 /** Estado del turno y los botones que tocan según el momento. */
 export function Checador({ e, ajustar, setAjustar }: { e: Estado; ajustar: boolean; setAjustar: (v: boolean) => void }) {
   const [accion, setAccion] = useState<TipoMarca | null>(null);
-  const hoy = fechaDe(e.ahora), r = resumenDia(e, YO, hoy), { entrada, salida, descansos } = r.j;
+  const { fecha: hoy, min: ahora } = jornadaActual(e, YO), r = resumenDia(e, YO, hoy), { entrada, salida, descansos } = r.j;
   const enDescanso = descansos.at(-1)?.fin === undefined ? descansos.at(-1) : undefined;
   const sinEnviar = r.j.marcas.some((m) => m.sinEnviar);
   const revisar = r.j.marcas.some((m) => m.estado === "por_revisar");
@@ -24,7 +24,7 @@ export function Checador({ e, ajustar, setAjustar }: { e: Estado; ajustar: boole
   const horario = r.turno ? `${hora(r.turno.ini)} a ${hora(r.turno.fin)}` : "Hoy no tienes turno";
   const datos = (
     <dl className="grid grid-cols-3 gap-3 border-t border-current/25 pt-3">
-      {[["Entrada", entrada ? hora(entrada.min) : "—"], ["Descanso", descansos.length ? duracion(descansos.reduce((t, d) => t + (d.fin ?? minDe(e.ahora)) - d.ini, 0)) : "—"], ["Salida", salida ? hora(salida.min) : "—"]].map(([que, valor]) => (
+      {[["Entrada", entrada ? hora(entrada.min) : "—"], ["Descanso", descansos.length ? duracion(descansos.reduce((t, d) => t + (d.fin ?? ahora) - d.ini, 0)) : "—"], ["Salida", salida ? hora(salida.min) : "—"]].map(([que, valor]) => (
         <div key={que}><dt className="text-sm">{que}</dt><dd className="font-semibold">{valor}</dd></div>
       ))}
     </dl>
@@ -38,6 +38,7 @@ export function Checador({ e, ajustar, setAjustar }: { e: Estado; ajustar: boole
             <h2 className="text-sm text-neutral-400">Tu turno de hoy</h2>
             <p className="text-2xl font-semibold tracking-tight">{horario}</p>
             {r.turno && <p className="mt-1 text-sm text-neutral-400">{r.turno.lugar}</p>}
+            {esNocturno(r.turno) && <p className="mt-1 flex items-center gap-2 text-sm text-indigo-300"><Moon size={16} aria-hidden /> Turno nocturno, termina al día siguiente</p>}
           </div>
           <button type="button" onClick={() => setAccion("entrada")} className={`${grande} bg-emerald-400 text-neutral-950`}>Checar entrada</button>
         </section>
@@ -50,7 +51,7 @@ export function Checador({ e, ajustar, setAjustar }: { e: Estado; ajustar: boole
             <p className="text-sm">{r.turno ? `Hasta las ${hora(r.turno.fin)}` : "Sin turno asignado"}</p>
           </div>
           <div>
-            <p className="text-5xl font-semibold tracking-tighter tabular-nums">{duracion(enDescanso ? minDe(e.ahora) - enDescanso.ini : r.trabajado)}</p>
+            <p className="text-5xl font-semibold tracking-tighter tabular-nums">{duracion(enDescanso ? ahora - enDescanso.ini : r.trabajado)}</p>
             <p className="mt-1 text-sm">{enDescanso ? `de descanso, desde las ${hora(enDescanso.ini)}` : "trabajados hoy"}</p>
           </div>
           {datos}
@@ -86,15 +87,15 @@ export function Checador({ e, ajustar, setAjustar }: { e: Estado; ajustar: boole
       {revisar && !pedida && <p className="flex items-center gap-2 text-sm text-amber-300"><MapPin size={18} aria-hidden className="shrink-0" /> Una checada de hoy está por revisar en RH.</p>}
 
       {accion && <Confirmar e={e} tipo={accion} cerrar={() => setAccion(null)} />}
-      {ajustar && pedida && entrada && <OtraHora p={pedida} entrada={entrada.min} ahora={minDe(e.ahora)} cerrar={() => setAjustar(false)} />}
+      {ajustar && pedida && entrada && <OtraHora p={pedida} entrada={entrada.min} ahora={ahora} e={e} cerrar={() => setAjustar(false)} />}
     </>
   );
 }
 
-function OtraHora({ p, entrada, ahora, cerrar }: { p: Peticion; entrada: number; ahora: number; cerrar: () => void }) {
+function OtraHora({ e, p, entrada, ahora, cerrar }: { e: Estado; p: Peticion; entrada: number; ahora: number; cerrar: () => void }) {
   const [cuando, setCuando] = useState(aCampo(p.min!));
   const [motivo, setMotivo] = useState(p.motivo);
-  const min = cuando ? deCampo(cuando) : NaN, malo = !(min > entrada && min <= ahora);
+  const min = cuando ? enJornada(e, YO, p.fecha, deCampo(cuando)) : NaN, malo = !(min > entrada && min <= ahora);
   return (
     <Hoja titulo="¿A qué hora saliste?" cerrar={cerrar}>
       <form onSubmit={(ev) => { ev.preventDefault(); cambiarSalidaPedida(p.id, min, motivo.trim()); cerrar(); }} className="flex flex-col gap-4">
@@ -114,8 +115,8 @@ function OtraHora({ p, entrada, ahora, cerrar }: { p: Peticion; entrada: number;
 function Confirmar({ e, tipo, cerrar }: { e: Estado; tipo: TipoMarca; cerrar: () => void }) {
   const [paso, setPaso] = useState<"confirmar" | "rostro" | "listo">("confirmar");
   const [motivo, setMotivo] = useState("");
-  const [min] = useState(minDe(e.ahora));
-  const turno = resumenDia(e, YO, fechaDe(e.ahora)).turno, lugar = turno?.lugar ?? "Plaza Demo";
+  const [{ fecha, min }] = useState(() => jornadaActual(e, YO));
+  const turno = turnoDe(e, YO, fecha), lugar = turno?.lugar ?? "Plaza Demo";
   const enZona = e.ubicacion === "en_zona";
 
   // En la app real aquí se abre la cámara; la prueba sólo simula el tiempo de espera.

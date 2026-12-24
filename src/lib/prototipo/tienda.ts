@@ -13,6 +13,7 @@ export type Marca = {
   estado: "ok" | "por_revisar" | "rechazada" | "reemplazada";
   sinEnviar?: boolean; corregida?: boolean; nota?: string;
 };
+/** `fin` pasa de 1440 cuando el turno termina al día siguiente (nocturno). Las marcas usan la misma cuenta. */
 export type Turno = { ini: number; fin: number; lugar: string } | null;
 export type Semana = { dias: Turno[] | null; borrador?: Turno[]; actualizado?: number };
 export type Peticion = {
@@ -43,6 +44,8 @@ export const DIAS_CORRECCION = 15;
 export const TOPE_SEMANAL = 46 * 60; // máximo ordinario por semana en 2027
 const RECORDAR_DESPUES = 30; // primer recordatorio: 30 min después de terminar el turno
 const RECORDAR_CADA = 120; // y luego cada 2 horas
+const SILENCIO = [22 * 60, 7 * 60]; // de 10 p.m. a 7 a.m. no se recuerda, salvo en turnos nocturnos
+const ESPERA_NOCTURNA = 240; // tras un turno nocturno, hasta 4 h para checar salida como parte de esa jornada
 
 export const TEXTO_MARCA: Record<TipoMarca, string> = { entrada: "Entrada", ini_descanso: "Inicio de descanso", fin_descanso: "Fin de descanso", salida: "Salida" };
 
@@ -52,8 +55,8 @@ function inicial(): Estado {
   const HOY = "2027-01-14";
   const e: Estado = { sig: 1, ahora: instante(HOY, 7 * 60 + 55), ubicacion: "en_zona", internet: true, marcas: [], horarios: {}, peticiones: [], avisos: [], notificaciones: [], pausa: {} };
   EMPLEADOS.forEach(({ id }, i) => {
-    const ini = [8, 8, 7, 7, 8, 14, 8, 9][i] * 60, lugar = LUGARES[i % 4 === 3 ? 1 : 0];
-    const normal: Turno[] = [0, 1, 2, 3, 4, 5, 6].map((d) => (d === 6 ? null : { ini, fin: ini + (d === 5 ? 6 : 9) * 60, lugar }));
+    const ini = [8, 8, 7, 7, 8, 22, 8, 9][i] * 60, lugar = LUGARES[i % 4 === 3 ? 1 : 0];
+    const normal: Turno[] = [0, 1, 2, 3, 4, 5, 6].map((d) => (d === 6 ? null : { ini, fin: ini + (d === 5 ? 6 : i === 5 ? 8 : 9) * 60, lugar }));
     e.horarios[id] = Object.fromEntries(["2026-12-21", "2026-12-28", "2027-01-04", "2027-01-11", "2027-01-18"].map((l) => [l, { dias: normal, actualizado: instante(sumaDias(l, -3), 1020) }]));
   });
   const jornada = (fecha: string, ...mins: number[]) => (["entrada", "ini_descanso", "fin_descanso", "salida"] as const).forEach((tipo, i) => {
@@ -85,7 +88,7 @@ function inicial(): Estado {
 
 /* ---------- Almacén ---------- */
 
-const CLAVE = "xayac-prototipo-2";
+const CLAVE = "xayac-prototipo-3";
 const SEMILLA = inicial();
 let actual = SEMILLA;
 let leido = false;
@@ -145,19 +148,42 @@ export const turnoDe = (e: Estado, emp: string, fecha: string): Turno => {
   return e.horarios[emp]?.[lunes]?.dias?.[diasEntre(lunes, fecha)] ?? null;
 };
 
+export const esNocturno = (t: Turno) => !!t && t.fin > DIA;
+
+/**
+ * La jornada en curso y el minuto dentro de ella. Normalmente es el día de hoy; si el horario de ayer
+ * era nocturno, la madrugada sigue contando para ayer.
+ */
+export function jornadaActual(e: Estado, emp: string) {
+  const hoy = fechaDe(e.ahora), ayer = sumaDias(hoy, -1), turno = turnoDe(e, emp, ayer);
+  if (turno && esNocturno(turno) && !jornadaDe(e, emp, hoy).entrada) {
+    const { entrada, salida } = jornadaDe(e, emp, ayer), min = e.ahora - instante(ayer), siguiente = turnoDe(e, emp, hoy);
+    const porEntrar = siguiente && min - DIA >= siguiente.ini - 60;
+    const sigue = salida ? min < salida.min + 120 : entrada ? min < turno.fin + ESPERA_NOCTURNA : min < turno.fin;
+    if (sigue && !porEntrar) return { fecha: ayer, min };
+  }
+  return { fecha: hoy, min: minDe(e.ahora) };
+}
+
+/** Pasa una hora escrita ("6:00") a minutos de esa jornada: en un turno nocturno, la madrugada es del día siguiente. */
+export function enJornada(e: Estado, emp: string, fecha: string, min: number) {
+  const t = turnoDe(e, emp, fecha);
+  return t && esNocturno(t) && min < t.ini - 240 ? min + DIA : min;
+}
+
 /** Minutos de trabajo de un turno; a los de más de 6 h se les descuenta 1 h de comida. */
 export const minutosTurno = (t: Turno) => (t ? t.fin - t.ini - (t.fin - t.ini > 360 ? 60 : 0) : 0);
 
 export type EstadoDia = "completo" | "en_turno" | "sin_salida" | "falta" | "justificada" | "sin_registro" | "descanso";
 
 export function resumenDia(e: Estado, emp: string, fecha: string) {
-  const hoy = fechaDe(e.ahora), j = jornadaDe(e, emp, fecha), turno = turnoDe(e, emp, fecha);
+  const enCurso = jornadaActual(e, emp), activa = fecha === enCurso.fecha, j = jornadaDe(e, emp, fecha), turno = turnoDe(e, emp, fecha);
   let estado: EstadoDia = turno ? "sin_registro" : "descanso", trabajado = 0;
   if (j.entrada) {
-    estado = j.salida ? "completo" : fecha === hoy ? "en_turno" : "sin_salida";
-    const fin = j.salida?.min ?? (fecha === hoy ? minDe(e.ahora) : null);
+    estado = j.salida ? "completo" : activa ? "en_turno" : "sin_salida";
+    const fin = j.salida?.min ?? (activa ? enCurso.min : null);
     if (fin !== null) trabajado = Math.max(0, fin - j.entrada.min - j.descansos.reduce((t, d) => t + (d.fin ?? fin) - d.ini, 0));
-  } else if (turno && fecha < hoy && fecha >= INICIO_REGISTROS) {
+  } else if (turno && fecha < fechaDe(e.ahora) && !activa && fecha >= INICIO_REGISTROS) {
     estado = e.peticiones.some((p) => p.emp === emp && p.fecha === fecha && p.tipo === "justificante" && p.estado === "aprobada") ? "justificada" : "falta";
   }
   const ordinarias = Math.min(trabajado, minutosTurno(turno) || 480);
@@ -171,14 +197,14 @@ export function salidaPendiente(e: Estado, emp: string) {
   if (e.peticiones.some((p) => p.emp === emp && p.fecha === fecha && p.marca === "salida" && p.estado === "pendiente")) return null;
   const turno = turnoDe(e, emp, fecha), entrada = jornadaDe(e, emp, fecha).entrada!;
   const fin = turno?.fin ?? entrada.min + 540;
-  return { fecha, fin, vencida: e.ahora >= instante(fecha, fin + RECORDAR_DESPUES), enPausa: (e.pausa[emp] ?? 0) > e.ahora };
+  return { fecha, fin, nocturno: esNocturno(turno), vencida: e.ahora >= instante(fecha, fin + RECORDAR_DESPUES), enPausa: (e.pausa[emp] ?? 0) > e.ahora };
 }
 
 /* ---------- Acciones del trabajador ---------- */
 
 export function checar(emp: string, tipo: TipoMarca, motivo: string) {
   cambiar((e) => {
-    const fecha = fechaDe(e.ahora), min = minDe(e.ahora), revisar = e.ubicacion !== "en_zona";
+    const { fecha, min } = jornadaActual(e, emp), revisar = e.ubicacion !== "en_zona";
     const lugar = turnoDe(e, emp, fecha)?.lugar ?? LUGARES[0];
     const nota = e.ubicacion === "fuera" ? `A 300 m de ${lugar}` : e.ubicacion === "sin_gps" ? "Sin ubicación" : lugar;
     const id = e.sig++;
@@ -291,7 +317,8 @@ export function avanzar(min: number) {
       if (!p) continue;
       // Si respondió "Sigo trabajando", las 2 horas cuentan desde esa respuesta.
       for (let t = e.pausa[id] ?? instante(p.fecha, p.fin + RECORDAR_DESPUES); t <= e.ahora; t += RECORDAR_CADA) {
-        if (t > antes) notificar(e, id, `¿Olvidaste checar tu salida? Tu turno terminó a las ${hora(p.fin)}`, "hoy", t, true);
+        const m = minDe(t), callar = !p.nocturno && (m >= SILENCIO[0] || m < SILENCIO[1]);
+        if (t > antes && !callar) notificar(e, id, `¿Olvidaste checar tu salida? Tu turno terminó a las ${hora(p.fin)}`, "hoy", t, true);
       }
     }
   });

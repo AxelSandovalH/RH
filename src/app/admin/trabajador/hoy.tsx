@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { CalendarDays, ChevronRight, CircleAlert, Megaphone } from "lucide-react";
 import { Tarjeta } from "@/components/ui";
-import { EMPLEADOS, TOPE_SEMANAL, YO, leerAviso, pedir, resumenDia, salidaPendiente, sigoTrabajando, turnoDe, type Estado } from "@/lib/prototipo/tienda";
+import { EMPLEADOS, TOPE_SEMANAL, YO, esNocturno, jornadaActual, leerAviso, pedir, resumenDia, salidaPendiente, sigoTrabajando, turnoDe, type Estado } from "@/lib/prototipo/tienda";
 import { duracion, fechaDe, fechaLarga, hora, lunesDe, rangoSemana, semanaDe, sumaDias } from "@/lib/prototipo/tiempo";
 import { Checador } from "./checador";
 import { H1, type Ir } from "./piezas";
@@ -44,12 +44,12 @@ export function Hoy({ e, ir }: { e: Estado; ir: Ir }) {
 
       <OlvidoSalida e={e} ir={ir} yaMeFui={() => setAjustar(true)} />
       {arriba && tarjetaAviso}
-      <Checador key={hoy} e={e} ajustar={ajustar} setAjustar={setAjustar} />
+      <Checador key={jornadaActual(e, YO).fecha} e={e} ajustar={ajustar} setAjustar={setAjustar} />
       {!arriba && tarjetaAviso}
 
       <button type="button" onClick={() => ir("horario")} className="flex cursor-pointer items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-left">
         <CalendarDays size={22} aria-hidden className="shrink-0 text-emerald-400" />
-        <span className="flex-1"><span className="block text-sm text-neutral-400">Mañana</span><span className="block font-semibold">{sigue ? `${hora(sigue.ini)} a ${hora(sigue.fin)}` : "Descansas"}</span>{sigue && <span className="block text-sm text-neutral-400">{sigue.lugar}</span>}</span>
+        <span className="flex-1"><span className="block text-sm text-neutral-400">Mañana</span><span className="block font-semibold">{sigue ? `${hora(sigue.ini)} a ${hora(sigue.fin)}` : "Descansas"}</span>{sigue && <span className="block text-sm text-neutral-400">{sigue.lugar}{esNocturno(sigue) && ", nocturno"}</span>}</span>
         <ChevronRight size={20} aria-hidden className="text-neutral-400" />
       </button>
 
@@ -75,7 +75,7 @@ export function Horas({ ordinarias, extra }: { ordinarias: number; extra: number
 
 /** Pregunta al abrir la app si quedó una jornada sin salida. */
 function OlvidoSalida({ e, ir, yaMeFui }: { e: Estado; ir: Ir; yaMeFui: () => void }) {
-  const p = salidaPendiente(e, YO), hoy = fechaDe(e.ahora);
+  const p = salidaPendiente(e, YO), hoy = jornadaActual(e, YO).fecha;
   if (!p || !p.vencida || p.enPausa) return null;
   const esHoy = p.fecha === hoy;
   // Cierra el turno de inmediato y enseguida pregunta la hora real.
@@ -89,7 +89,7 @@ function OlvidoSalida({ e, ir, yaMeFui }: { e: Estado; ir: Ir; yaMeFui: () => vo
         <CircleAlert size={24} aria-hidden className="shrink-0 text-amber-300" />
         <div>
           <h2 className="font-semibold text-amber-300">¿Olvidaste checar tu salida?</h2>
-          <p className="mt-1 text-sm text-amber-100">{esHoy ? "Tu turno de hoy" : `Tu turno del ${fechaLarga(p.fecha).toLowerCase()}`} terminó a las {hora(p.fin)}</p>
+          <p className="mt-1 text-sm text-amber-100">{esHoy ? "Tu turno" : `Tu turno del ${fechaLarga(p.fecha).toLowerCase()}`} terminó a las {hora(p.fin)}</p>
         </div>
       </div>
       <div className="mt-3 flex flex-wrap gap-2">

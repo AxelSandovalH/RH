@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Etiqueta, Vacio } from "@/components/ui";
-import { TEXTO_MARCA, marcaVigente, nombreDe, resolver, resumenDia, turnoDe, useTienda, type Ajustes, type Estado, type Peticion, type TipoMarca } from "@/lib/prototipo/tienda";
+import { TEXTO_MARCA, enJornada, marcaVigente, nombreDe, resolver, resumenDia, turnoDe, useTienda, type Ajustes, type Estado, type Peticion, type TipoMarca } from "@/lib/prototipo/tienda";
 import { aCampo, deCampo, duracion, fechaLarga, hora, momento } from "@/lib/prototipo/tiempo";
 
 const TIPOS: Record<Peticion["tipo"], string> = { correccion: "Corrección", zona: "Fuera de zona", justificante: "Justificante" };
@@ -54,7 +54,7 @@ function Tarjeta({ e, p }: { e: Estado; p: Peticion }) {
     const min = t === p.marca ? p.min : marcaVigente(e, p.emp, p.fecha, t)?.min;
     return [t, min === undefined ? "" : aCampo(min)];
   })));
-  const ajustes = Object.fromEntries(campos.filter((t) => horas[t]).map((t) => [t, deCampo(horas[t]!)])) as Ajustes;
+  const ajustes = Object.fromEntries(campos.filter((t) => horas[t]).map((t) => [t, enJornada(e, p.emp, p.fecha, deCampo(horas[t]!))])) as Ajustes;
   const orden = ajustes.entrada === undefined || ajustes.salida === undefined || ajustes.salida > ajustes.entrada;
   const descanso = j.descansos.map((d) => ({ ini: p.marca === "ini_descanso" ? ajustes.ini_descanso ?? d.ini : d.ini, fin: p.marca === "fin_descanso" ? ajustes.fin_descanso ?? d.fin : d.fin }));
   const totalDia = ajustes.entrada === undefined || ajustes.salida === undefined ? null : Math.max(0, ajustes.salida - ajustes.entrada - descanso.reduce((t, d) => t + (d.fin ?? ajustes.salida!) - d.ini, 0));
