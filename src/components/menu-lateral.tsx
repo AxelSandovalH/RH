@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { Blocks, ClipboardCheck, Fingerprint, Home, Lock, Menu, ScanFace, Shirt, Users, X } from "lucide-react";
+import { Blocks, ClipboardCheck, Fingerprint, Home, Lock, Menu, ScanFace, Shirt, Smartphone, Users, X } from "lucide-react";
 
 const MODULOS: { href: string; label: string; icon: typeof Home; modulo?: string }[] = [
   { href: "/admin", label: "Inicio", icon: Home },
@@ -39,6 +39,19 @@ export function MenuLateral({ pie, modulos = null }: { pie: React.ReactNode; mod
           </Link>
         );
       })}
+
+      {/* Prototipo: acceso para diseñar la vista del trabajador, aparte de los módulos de RH. */}
+      <div className="mt-4 border-t border-white/10 pt-4">
+        <Link
+          href="/mi-asistencia"
+          onClick={() => setAbierto(false)}
+          className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-neutral-400 transition-colors hover:bg-white/5 hover:text-neutral-100"
+        >
+          <Smartphone size={18} />
+          Trabajador
+          <span className="ml-auto rounded-full bg-amber-400/10 px-2 py-0.5 text-xs font-medium text-amber-300">Prueba</span>
+        </Link>
+      </div>
     </nav>
   );
 

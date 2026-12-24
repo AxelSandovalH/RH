@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, Clock, Shirt, UserRound } from "lucide-react";
 import { Tarjeta } from "@/components/ui";
@@ -32,10 +33,14 @@ export function VistaTrabajador() {
 
   return (
     <div className="mx-auto max-w-lg">
-      <header className="flex items-center justify-between px-4 pt-5">
+      {/* Barra del prototipo: se quita cuando la vista sea para trabajadores reales. */}
+      <div className="flex items-center justify-between gap-3 border-b border-white/10 bg-white/5 px-4 text-sm">
+        <Link href="/admin" className="flex min-h-11 items-center gap-1 font-semibold text-emerald-400"><ChevronLeft size={18} aria-hidden /> Volver a RH</Link>
+        <p className="text-neutral-300">Datos inventados</p>
+      </div>
+      <header className="px-4 pt-5">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/brand/xayac-logo-horizontal-blanco.svg" alt="Xayac" className="h-5 w-auto" />
-        <p className="rounded-full bg-white/10 px-3 py-1 text-sm text-neutral-300">Ejemplo con datos inventados</p>
       </header>
 
       <main className="flex flex-col gap-5 px-4 pt-6 pb-32">
