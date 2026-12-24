@@ -3,7 +3,7 @@
 import { Inter } from "next/font/google";
 import Image from "next/image";
 import { type CSSProperties, type ReactNode, useEffect, useRef } from "react";
-import { cuadrosCelular } from "./cuadros-celular";
+import { CELULAR, cuadrosCelular } from "./cuadros-celular";
 import giro from "./giro.json";
 import { Salpicadura, salpicar } from "./salpicadura";
 
@@ -20,8 +20,7 @@ const CUADROS = PANTALLAS.length;
 const rutaCuadro = (i: number) => `/hero/giro-suave/${String(i).padStart(3, "0")}.webp`;
 
 // Celulares: los mismos cuadros más chicos y ya aclarados, y el video de la pantalla en 960×540.
-const CELULAR = "(pointer: coarse) and (max-width: 767px)"; // igual que `max-md:pointer-coarse:` en las clases
-const LIENZO_CELULAR = { ancho: 720, alto: 890 };
+const LIENZO_CELULAR = { ancho: 720, alto: 890 }; // mientras gira; quieto usa el tamaño completo
 const rutaCelular = (i: number) => `/hero/giro-celular/${String(i).padStart(3, "0")}.webp`;
 
 const SOLAPE_INICIAL = 0.68;     // a qué altura de las letras arranca el equipo
@@ -29,6 +28,8 @@ const PENUMBRA_PANTALLA = { inicio: 0.62, final: 0.16 }; // cuánto se oscurece 
 const SOMBRA = { inicio: 0.4, final: 0.1 }; // fundido a negro de la base
 const TRAMO_ANIMADO = 0.98;      // casi todo el recorrido anima el giro: sin zona muerta antes de que el equipo suba
 const INERCIA = 90;              // ms que tarda el equipo en alcanzar al scroll (aprox. dos tercios)
+const INERCIA_CELULAR = 130;     // con el dedo el scroll llega a saltos: un poco más los empareja
+const QUIETO = 140;              // ms sin moverse para mostrar el cuadro en alta (celular)
 const INERCIA_TEXTO = 220;       // ms: los textos entran y salen suaves aunque se deslice rápido
 // Textos laterales: uno cada vez que el equipo queda de canto ("Asistencia" a la izquierda y, media
 // vuelta después, "Nómina" a la derecha). `entra` y `sale` van en avance del giro; `ancho` y `corrido`
@@ -161,9 +162,11 @@ export function Hero({ children }: { children: ReactNode }) {
     const pesos = celular ? PESOS_CELULAR : PESOS;
     // En celular los cuadros se decodifican fuera del dibujo; si el navegador no puede, va como en escritorio.
     const ligero = celular && "createImageBitmap" in window;
+    /** Cambia el tamaño del lienzo (lo borra: hay que dibujar enseguida). */
+    const medidas = (ancho: number, alto: number) => {
+      if (c.width !== ancho) Object.assign(c, { width: ancho, height: alto });
+    };
     if (ligero) {
-      c.width = LIENZO_CELULAR.ancho;
-      c.height = LIENZO_CELULAR.alto;
       // En su propia capa: al moverse no se vuelven a pintar las sombras de los textos.
       m.style.willChange = "transform";
       for (const x of la.children) (x as HTMLElement).style.willChange = "transform, opacity";
@@ -171,6 +174,8 @@ export function Hero({ children }: { children: ReactNode }) {
     let enVista = false; // el hero está en pantalla
     let deEspaldas = false;
     let alzaPrevia = -1;
+    let reposo = 0; // temporizador del cuadro en alta
+    let enAlta = -1; // cuadro que ya se ve en alta
     const pincel = c.getContext("2d")!;
     let cuadro = 0;
     let dibujado = -1;
@@ -223,16 +228,45 @@ export function Hero({ children }: { children: ReactNode }) {
     );
     const cargado = (i: number) => !!secuencia[i]?.complete && secuencia[i].naturalWidth > 0;
 
+    /** Dibuja en alta el cuadro en el que se detuvo el giro, si sigue ahí cuando termina de abrirse. */
+    async function afinar(i: number) {
+      try {
+        const r = await fetch(rutaCuadro(i));
+        if (!r.ok) return;
+        const mapa = await createImageBitmap(await r.blob());
+        if (dibujado === i && enAlta !== i) {
+          medidas(giro.ancho, giro.alto);
+          pincel.globalCompositeOperation = "copy";
+          pincel.drawImage(mapa, 0, 0, c.width, c.height);
+          pincel.globalCompositeOperation = "lighter";
+          pincel.globalAlpha = BRILLO;
+          pincel.drawImage(mapa, 0, 0, c.width, c.height);
+          pincel.globalAlpha = 1;
+          enAlta = i;
+        }
+        mapa.close();
+      } catch {
+        // sin red se queda el cuadro ligero
+      }
+    }
+
     /** Muestra la foto en alta en los extremos y la secuencia durante el giro. */
     function girar(avance: number) {
       const i = Math.round(avance * (CUADROS - 1));
       if (cuadros) {
         const cerca = cuadros.pedir(i);
         // Si el más cercano está más lejos que el que ya se ve, se queda el que ya se ve.
+        // Al detenerse, el cuadro exacto se cambia por el grande: se ve nítido sin pesar durante el giro.
+        if (enAlta !== i) {
+          clearTimeout(reposo);
+          reposo = window.setTimeout(() => void afinar(i), QUIETO);
+        }
         if (cerca && cerca.cuadro !== dibujado && (dibujado < 0 || Math.abs(cerca.cuadro - i) < Math.abs(dibujado - i))) {
+          medidas(LIENZO_CELULAR.ancho, LIENZO_CELULAR.alto);
           pincel.globalCompositeOperation = "copy";
           pincel.drawImage(cerca.mapa, 0, 0, c.width, c.height);
           dibujado = cerca.cuadro;
+          enAlta = -1;
         }
         const hay = dibujado >= 0;
         c.style.opacity = hay ? "1" : "0";
@@ -338,7 +372,7 @@ export function Hero({ children }: { children: ReactNode }) {
       const dt = ahora === undefined ? 0 : limitar((ahora - antes) / 64) * 64;
       antes = ahora ?? antes;
       if (directo || actual === null) actual = meta;
-      else actual += (meta - actual) * (1 - Math.exp(-dt / INERCIA));
+      else actual += (meta - actual) * (1 - Math.exp(-dt / (ligero ? INERCIA_CELULAR : INERCIA)));
       if (Math.abs(meta - actual) < 0.0004) actual = meta;
       const avance = actual;
       const suave = avance * avance * (3 - 2 * avance);
@@ -524,6 +558,8 @@ export function Hero({ children }: { children: ReactNode }) {
       document.documentElement.removeAttribute("data-lentos");
       secuencia.forEach((img) => (img.onload = null));
       cuadros?.cerrar();
+      clearTimeout(reposo);
+      dibujado = -1;
     };
   }, []);
 

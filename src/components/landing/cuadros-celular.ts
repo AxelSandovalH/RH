@@ -1,3 +1,6 @@
+/** Qué cuenta como celular en la landing; igual que `max-md:pointer-coarse:` en las clases. */
+export const CELULAR = "(pointer: coarse) and (max-width: 767px)";
+
 const CLAVE = 12; // cada cuántos cuadros se deja uno siempre listo, para cuando se desliza muy rápido
 const DETRAS = 6; // cuadros listos alrededor del actual, según hacia dónde va el giro
 const DELANTE = 18;

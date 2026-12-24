@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { CELULAR } from "./cuadros-celular";
 
 const TRAMO = 110; // svh de scroll por cada cambio de lámina
 const REPOSO = 0.2; // parte de cada tramo, al inicio y al final, en la que la lámina casi no se mueve
@@ -63,26 +64,32 @@ function VideoSolo({ src, poster, descripcion, encuadre }: Omit<Lamina, "conteni
  * izquierda y hacia arriba a la vez, y cada lámina (video 60%, texto 40%) nace desde abajo a la derecha.
  * Los puntos de la lista aparecen
  * uno a uno cuando su lámina queda al frente.
+ * En celular no hay carrusel: las láminas van una debajo de otra, con el scroll normal, y cada una
+ * aparece al asomarse.
  */
 export function CarruselScroll({ id, etiqueta, laminas }: { id: string; etiqueta: string; laminas: Lamina[] }) {
   const seccion = useRef<HTMLElement>(null);
   const caja = useRef<HTMLDivElement>(null);
   const [activa, setActiva] = useState(0);
+  const [vista, setVista] = useState<number | null>(null); // celular: la última lámina que ya asomó
   const cambios = laminas.length - 1;
 
   useEffect(() => {
-    // En celular no se calcula nada mientras el carrusel está lejos: el scroll queda libre para lo que sí se ve.
-    const celular = window.matchMedia("(pointer: coarse) and (max-width: 767px)").matches;
-    let lejosPrevio = false;
+    if (window.matchMedia(CELULAR).matches) {
+      const hijos = [...caja.current!.children];
+      const asoma = new IntersectionObserver(
+        (entradas) => {
+          const hasta = Math.max(0, ...entradas.filter((e) => e.isIntersecting).map((e) => hijos.indexOf(e.target)));
+          setVista((v) => Math.max(v ?? 0, hasta));
+        },
+        { rootMargin: "0px 0px -18% 0px" },
+      );
+      hijos.forEach((h) => asoma.observe(h));
+      return () => asoma.disconnect();
+    }
     function mover() {
       const s = seccion.current!;
       const c = caja.current!;
-      if (celular) {
-        const { top, bottom } = s.getBoundingClientRect();
-        const lejosAhora = top > window.innerHeight * 1.5 || bottom < -window.innerHeight * 0.5;
-        if (lejosAhora && lejosPrevio) return;
-        lejosPrevio = lejosAhora;
-      }
       // Lo que la caja fija ha bajado dentro de su sección, medido en láminas.
       const alto = window.innerHeight;
       // El último tramo (135% de la ventana) queda libre: la sección verde entra cuando la última lámina ya está asentada
@@ -127,22 +134,21 @@ export function CarruselScroll({ id, etiqueta, laminas }: { id: string; etiqueta
   }, [cambios]);
 
   return (
-    <section ref={seccion} id={id} aria-label={etiqueta} className="scroll-mt-16" style={{ height: `calc(235svh - 4rem + ${cambios * TRAMO}svh)` }}>
-      <div ref={caja} className="sticky top-16 h-[calc(100svh-4rem)] overflow-clip">
+    <section ref={seccion} id={id} aria-label={etiqueta} className={`h-(--alto) scroll-mt-16 max-md:pointer-coarse:h-auto`} style={{ "--alto": `calc(235svh - 4rem + ${cambios * TRAMO}svh)` } as CSSProperties}>
+      <div ref={caja} className="sticky top-16 h-[calc(100svh-4rem)] overflow-clip max-md:pointer-coarse:static max-md:pointer-coarse:h-auto max-md:pointer-coarse:pb-10">
         {laminas.map(({ contenido, puntos, ...video }, n) => (
           <article
             key={video.src}
-            inert={n !== activa}
-            data-activa={n === activa || undefined}
-            className="group/lamina absolute inset-0 will-change-transform"
-            // Posición previa a medir: sólo la primera a la vista.
-            style={n ? { visibility: "hidden" } : undefined}
+            inert={vista === null && n !== activa}
+            data-activa={(vista === null ? n === activa : n <= vista) || undefined}
+            // Antes de medir, sólo la primera a la vista.
+            className={`group/lamina absolute inset-0 will-change-transform max-md:pointer-coarse:relative max-md:pointer-coarse:will-change-auto ${n ? "invisible max-md:pointer-coarse:visible" : ""}`}
           >
-            <div className="mx-auto flex h-full max-w-7xl flex-col gap-5 px-4 py-4 md:grid md:grid-cols-[3fr_2fr] md:grid-rows-[100%] md:items-center md:gap-12 md:px-8 md:py-8">
-              <div data-video className="grid min-h-0 flex-1 place-items-center will-change-transform [container-type:size] md:h-full">
+            <div className="mx-auto flex h-full max-w-7xl flex-col gap-5 px-4 py-4 md:grid md:grid-cols-[3fr_2fr] md:grid-rows-[100%] md:items-center md:gap-12 md:px-8 md:py-8 max-md:pointer-coarse:h-auto max-md:pointer-coarse:translate-y-8 max-md:pointer-coarse:py-9 max-md:pointer-coarse:opacity-0 max-md:pointer-coarse:transition-[opacity,translate] max-md:pointer-coarse:duration-700 max-md:pointer-coarse:ease-out max-md:pointer-coarse:group-data-activa/lamina:translate-y-0 max-md:pointer-coarse:group-data-activa/lamina:opacity-100 motion-reduce:transition-none">
+              <div data-video className="grid min-h-0 flex-1 place-items-center will-change-transform [container-type:size] md:h-full max-md:pointer-coarse:flex-none max-md:pointer-coarse:[container-type:inline-size]">
                 <VideoSolo {...video} />
               </div>
-              <div data-texto className="h-[16.75rem] shrink-0 will-change-transform md:h-auto md:max-w-md">
+              <div data-texto className="h-[16.75rem] shrink-0 will-change-transform max-md:pointer-coarse:h-auto md:h-auto md:max-w-md">
                 {contenido}
                 {puntos && (
                   <ul className="mt-3 flex flex-col gap-1.5 text-[0.8125rem] md:mt-8 md:gap-4 md:text-base">

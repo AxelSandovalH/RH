@@ -4,6 +4,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { Calendar } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
+import { CELULAR } from "./cuadros-celular";
 
 const limitar = (n: number) => Math.min(1, Math.max(0, n));
 const suavizar = (n: number) => limitar(n) ** 2 * (3 - 2 * limitar(n));
@@ -32,6 +33,8 @@ const INICIO = (1 + VELOCIDAD) / (2 * VELOCIDAD);
  *    - Desde que la sección entra, el calendario dibuja una línea recta bajo él que se alarga con su
  *      subida y, hacia 0.6, queda tocando el encabezado del bloque siguiente.
  *    - 0.6 →: el encabezado y las tarjetas del bloque entran escalonados con translateY.
+ *
+ * En celular no cubre nada: llega después de la última lámina, a la velocidad normal del scroll.
  * 3. Al terminar el escenario, `pie` sigue en el flujo normal.
  */
 export function EntradaVerde({
@@ -62,6 +65,7 @@ export function EntradaVerde({
     gsap.registerPlugin(ScrollTrigger);
     const s = seccion.current!, co = contenido.current!, ra = rampa.current!, es = escena.current!;
     const ba = banda.current!, gu = guia.current!, pi = pista.current!, de = desplaza.current!;
+    const freno = window.matchMedia(CELULAR).matches ? 0 : 1 - VELOCIDAD; // en celular entra sin frenarse
     // Medidas del escenario (en su propio sistema de coordenadas, sin transformaciones).
     let recorrido = 0; // cuánto sube el primer bloque para salir por completo
     let nacimiento = 0; // dónde empieza la línea guía (parte baja del calendario)
@@ -95,7 +99,7 @@ export function EntradaVerde({
       const alto = sonda.current!.offsetHeight; // 100svh
       // Posición natural de la sección (sin transformar); la mitad de la ventana es donde termina el tramo lento.
       const lejos = limitar((ancla.current!.getBoundingClientRect().top - alto / 2) / (alto * (INICIO - 0.5)));
-      s.style.transform = `translate3d(0, ${-lejos * (1 - VELOCIDAD) * (INICIO - 0.5) * alto}px, 0)`;
+      s.style.transform = `translate3d(0, ${-lejos * freno * (INICIO - 0.5) * alto}px, 0)`;
       s.style.borderTopLeftRadius = s.style.borderTopRightRadius = `${lejos * 56}px`;
       // El primer bloque sube algo más rápido que la sección hasta quedar en su sitio
       // cuando el borde del verde llega al primer cuarto de la ventana, antes de tocar arriba.
@@ -183,7 +187,7 @@ export function EntradaVerde({
   }, []);
 
   return (
-    <div ref={ancla} className="relative z-10 -mt-[100svh]">
+    <div ref={ancla} className="relative z-10 -mt-[100svh] max-md:pointer-coarse:mt-0">
       <div ref={sonda} aria-hidden className="pointer-events-none invisible absolute top-0 left-0 h-svh w-0" />
       <section
         ref={seccion}
