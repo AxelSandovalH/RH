@@ -46,6 +46,34 @@ export function asignar(lunes: string, emps: string[], dias: number[], bloques: 
   return choques;
 }
 
+export type Celda = [emp: string, dia: number];
+/**
+ * Rellena celdas con un turno ya elegido (null es descanso). "poner" reemplaza, "sumar" hace doble y "quitar" quita solo ese turno.
+ * Devuelve cuántas no se pudieron porque la persona ya está ocupada a esa hora.
+ */
+export function rellenar(lunes: string, celdas: Celda[], turno: { ini: number; fin: number } | null, modo: "poner" | "sumar" | "quitar") {
+  let choques = 0;
+  cambiar((e) => {
+    const hoy = fechaDe(e.ahora), fechas = semanaDe(lunes);
+    for (const [emp, i] of celdas) {
+      if (fechas[i] < hoy) continue;
+      const x = empleadoDe(e, emp), semana = [...semanaEnCurso(e, emp, lunes)], todos = tramosDe(semana[i]).map((t) => ({ ...t, area: t.area ?? x.area }));
+      const ajenos = todos.filter((t) => t.area !== x.area), propios = todos.filter((t) => t.area === x.area), es = (t: Tramo) => !!turno && t.ini === turno.ini && t.fin === turno.fin;
+      let quedan: Tramo[] = [];
+      if (turno && modo === "quitar") quedan = propios.filter((t) => !es(t));
+      else if (turno) {
+        if (propios.some(es) && (modo === "sumar" || propios.length === 1)) continue;
+        const otros = modo === "sumar" ? propios : [];
+        if ([...otros, ...ajenos].some((t) => encima(t, turno))) { choques++; continue; }
+        quedan = [...otros, { ini: turno.ini, fin: turno.fin, area: x.area }];
+      }
+      semana[i] = hacerTurno([...quedan, ...ajenos], x.lugar);
+      ponerBorrador(e, emp, lunes, semana);
+    }
+  });
+  return choques;
+}
+
 export type Foto = Record<string, Turno[]>;
 export const fotoDe = (e: Estado, emps: string[], lunes: string): Foto => Object.fromEntries(emps.map((id) => [id, semanaEnCurso(e, id, lunes)]));
 export const restaurar = (lunes: string, foto: Foto) => cambiar((e) => { for (const [emp, dias] of Object.entries(foto)) ponerBorrador(e, emp, lunes, dias); });

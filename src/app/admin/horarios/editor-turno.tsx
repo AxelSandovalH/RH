@@ -5,7 +5,7 @@ import { Check, Plus, X } from "lucide-react";
 import { activos, areaDe, empleadoDe, tramosDe, type Estado, type Tramo } from "@/lib/prototipo/tienda";
 import { corto, crearTurno, encima, equipoDe, semanaEnCurso, type Quien } from "@/lib/prototipo/horarios";
 import { DIA, deCampo, diaCorto, fechaDe, hora, numDia, semanaDe } from "@/lib/prototipo/tiempo";
-import { BOTON, CAMPO, VERDE, tonoDe } from "./estilos";
+import { BOTON, CAMPO, VERDE } from "./estilos";
 
 export type Cambio = { emps: string[]; dias: number[]; bloques: Tramo[]; fijo: boolean };
 const rango = (t: { ini: number; fin: number }) => `${hora(t.ini)} a ${hora(t.fin)}`;
@@ -62,7 +62,7 @@ export function EditorTurno({ e, area, lunes, emp, dia, quien, celular, cerrar, 
                 <div className="grid grid-cols-2 gap-2">
                   {lista.filter((t) => !resto.some((r) => encima(r, t))).map((t) => {
                     const si = b?.ini === t.ini && b.fin === t.fin;
-                    return <button key={`${t.ini}-${t.fin}`} type="button" aria-pressed={si} onClick={() => poner(i, t)} className={`${OPCION} ${marcada(si)}`}><span aria-hidden className={`size-3 shrink-0 rounded-sm ring-1 ring-white/20 ${tonoDe(t)}`} /><span className="flex-1">{rango(t)}</span>{si && <Check size={16} aria-hidden className="shrink-0 text-emerald-400" />}</button>;
+                    return <button key={`${t.ini}-${t.fin}`} type="button" aria-pressed={si} onClick={() => poner(i, t)} className={`${OPCION} ${marcada(si)}`}><span className="flex-1">{rango(t)}</span>{si && <Check size={16} aria-hidden className="shrink-0 text-emerald-400" />}</button>;
                   })}
                   {i === 0 && <button type="button" aria-pressed={bloques?.length === 0} onClick={() => { setBloques([]); setSegundo(false); setCreando(null); }} className={`${OPCION} ${marcada(bloques?.length === 0)}`}><span className="flex-1">Descansa</span>{bloques?.length === 0 && <Check size={16} aria-hidden className="shrink-0 text-emerald-400" />}</button>}
                   <button type="button" onClick={() => setCreando(creando === i ? null : i)} className={`${OPCION} border-dashed border-white/25 text-neutral-300 hover:bg-white/5`}><Plus size={16} aria-hidden /> Otro horario</button>
@@ -107,7 +107,7 @@ function Funcion({ puesto, puestos, valor, cambiar }: { puesto: string; puestos:
   );
 }
 
-function OtroHorario({ choca, alCrear }: { choca: (t: { ini: number; fin: number }) => boolean; alCrear: (t: { ini: number; fin: number }) => void }) {
+export function OtroHorario({ choca, alCrear }: { choca: (t: { ini: number; fin: number }) => boolean; alCrear: (t: { ini: number; fin: number }) => void }) {
   const [ini, setIni] = useState(""), [fin, setFin] = useState("");
   const a = ini ? deCampo(ini) : 0, b = fin ? deCampo(fin) : 0, t = { ini: a, fin: b < a ? b + DIA : b }, completo = !!ini && !!fin && a !== b, mal = completo && choca(t);
   return (

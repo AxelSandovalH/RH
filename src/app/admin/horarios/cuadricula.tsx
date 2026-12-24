@@ -1,16 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Plus, Undo2 } from "lucide-react";
+import { Check, Eraser, Plus, Undo2 } from "lucide-react";
 import { TOPE_SEMANAL, areaDe, editarEmpleado, empleadoDe, minutosTurno, tramosDe, type Empleado, type Estado, type TurnoGuardado } from "@/lib/prototipo/tienda";
-import { asignar, cobertura, copiarSemana, corto, equipoDe, estadoArea, fotoDe, guardarPlantilla, huecos, ocupado, pedirGente, pedirPrestamo, prestadosA, publicarArea, restaurar, revisar, semanaEnCurso, usarPlantilla, type Foto, type Quien } from "@/lib/prototipo/horarios";
+import { asignar, cobertura, copiarSemana, corto, crearTurno, equipoDe, estadoArea, fotoDe, guardarPlantilla, huecos, ocupado, pedirGente, pedirPrestamo, prestadosA, publicarArea, rellenar, restaurar, revisar, semanaEnCurso, usarPlantilla, type Celda, type Foto, type Quien } from "@/lib/prototipo/horarios";
 import { diaCorto, duracion, fechaDe, fechaLarga, hora, numDia, semanaDe, sumaDias } from "@/lib/prototipo/tiempo";
-import { EditorTurno, type Cambio } from "./editor-turno";
-import { BOTON, CAMPO, MOMENTOS, VERDE, tonoDe } from "./estilos";
+import { EditorTurno, OtroHorario, type Cambio } from "./editor-turno";
+import { BOTON, CAMPO, TURNO, TURNO_ELEGIDO, VERDE } from "./estilos";
+
+const PINCEL = "min-h-11 shrink-0 cursor-pointer rounded-lg border px-3 text-sm whitespace-nowrap";
 
 /**
- * La semana de un área (o de toda la empresa, con `area` en null). Se toca el día de una persona
- * y se elige su turno en una ventana. Con poco ancho se ve un día a la vez, con opción de ver la semana.
+ * La semana de un área (o de toda la empresa, con `area` en null). Hay dos formas de llenarla:
+ * persona por persona (se toca un día y se abre una ventana) o eligiendo un turno y rellenando con él. Con poco ancho se ve un día a la vez, con opción de ver la semana.
  */
 export function Cuadricula({ e, area, lunes, quien, compacto: celular }: { e: Estado; area: string | null; lunes: string; quien: Quien; compacto?: boolean }) {
   const caja = useRef<HTMLDivElement>(null), [angosto, setAngosto] = useState(false), compacto = celular || angosto;
@@ -23,10 +25,34 @@ export function Cuadricula({ e, area, lunes, quien, compacto: celular }: { e: Es
   const [vista, setVista] = useState<"dia" | "semana">("dia"), [dia, setDia] = useState(() => Math.max(0, fechas.indexOf(hoy))), porDia = compacto && vista === "dia";
   const [editar, setEditar] = useState<{ emp: string; dia: number | null } | null>(null);
   const [fotos, setFotos] = useState<Foto[]>([]), [aviso, setAviso] = useState<{ texto: string; alerta?: boolean } | null>(null), [panel, setPanel] = useState<"" | "plantilla" | "prestamo" | "gente">("");
+  // Rellenar: un turno elegido (null es descanso) que se pone con cada toque o arrastrando.
+  const [modo, setModo] = useState<"persona" | "turno">("persona"), [pincel, setPincel] = useState<{ ini: number; fin: number } | null>(() => e.turnos[0]), [doble, setDoble] = useState(false), [creando, setCreando] = useState(false);
+  const llenando = modo === "turno" && !pasada, trazo = useRef<"poner" | "sumar" | "quitar" | null>(null), porMouse = useRef(false);
+  useEffect(() => {
+    const soltar = () => { trazo.current = null; };
+    window.addEventListener("pointerup", soltar);
+    return () => window.removeEventListener("pointerup", soltar);
+  }, []);
+  const esPincel = (b: { ini: number; fin: number }) => llenando && !!pincel && b.ini === pincel.ini && b.fin === pincel.fin;
+  const tiene = (x: Empleado, i: number) => tramosDe(semanaEnCurso(e, x.id, lunes)[i]).some((b) => (b.area ?? x.area) === x.area && esPincel(b));
   const estado = estadoArea(e, area, lunes), vacia = !pasada && equipo.length > 0 && equipo.every((x) => !semanaEnCurso(e, x.id, lunes).some(Boolean));
   const hayPrevia = equipo.some((x) => semanaEnCurso(e, x.id, sumaDias(lunes, -7)).some(Boolean));
   const recordar = () => setFotos((f) => [...f.slice(-19), fotoDe(e, equipo.map((x) => x.id), lunes)]);
   const conFoto = (texto: string, hacer: () => void) => { recordar(); hacer(); setPanel(""); setAviso({ texto }); };
+
+  function aplicar(celdas: Celda[], como: "poner" | "sumar" | "quitar") {
+    const choques = rellenar(lunes, celdas, pincel, como);
+    setAviso(choques ? { texto: `${choques === 1 ? "Un día no se llenó" : `${choques} días no se llenaron`}: ya trabaja a esa hora.`, alerta: true } : null);
+  }
+  /** Si ya tiene ese turno, el toque lo quita. */
+  function empezar(x: Empleado, dias: number[]) {
+    const como = pincel && dias.every((i) => tiene(x, i)) ? "quitar" : doble && pincel ? "sumar" : "poner";
+    recordar();
+    trazo.current = como;
+    aplicar(dias.map((i) => [x.id, i]), como);
+  }
+  const deshacer = () => { restaurar(lunes, fotos.at(-1)!); setFotos(fotos.slice(0, -1)); setAviso(null); };
+  const libres = [0, 1, 2, 3, 4, 5, 6].filter((i) => fechas[i] >= hoy), entreSemana = libres.filter((i) => i < 5);
 
   function guardar(c: Cambio) {
     recordar();
@@ -37,6 +63,7 @@ export function Cuadricula({ e, area, lunes, quien, compacto: celular }: { e: Es
       : { texto: `${c.emps.length > 1 ? `${c.emps.length} personas` : x.nombre}: ${c.bloques.length ? c.bloques.map(corto).join(" y ") : "descanso"} ${cuando}.${puesto ? ` Su puesto ahora es ${puesto}.` : ""}` });
     setEditar(null);
   }
+  const delPincel = pincel ? cobertura(e, area, lunes).find((f) => f.t.ini === pincel.ini && f.t.fin === pincel.fin)?.dias : undefined;
   const plantillas = e.plantillas.filter((p) => p.area === (area ?? "*")), notas = revisar(e, area, lunes), pendientes = huecos(e, area, lunes), faltan = pendientes.reduce((t, h) => t + h.falta, 0);
   const cols = compacto ? "grid-cols-[4.5rem_repeat(7,minmax(0,1fr))]" : "grid-cols-[13rem_repeat(7,minmax(0,1fr))_5rem]";
   const describir = (x: Empleado, i: number) => {
@@ -49,25 +76,28 @@ export function Cuadricula({ e, area, lunes, quien, compacto: celular }: { e: Es
     return (
       <div key={x.id} role="row" className={`grid ${cols} items-stretch gap-1 border-t border-white/[0.07] py-1`}>
         <div role="rowheader" className="min-w-0">
-          <button type="button" disabled={pasada || ajeno} onClick={() => setEditar({ emp: x.id, dia: null })} title={ajeno ? undefined : `Llenar varios días de ${x.nombre}`} className={`flex min-h-11 w-full min-w-0 flex-col justify-center rounded-md text-left ${compacto ? "px-1 text-xs" : "px-2 text-sm"} ${pasada || ajeno ? "" : "cursor-pointer hover:bg-white/10"}`}>
+          <button type="button" disabled={pasada || ajeno} onClick={() => { if (llenando) { empezar(x, entreSemana.length ? entreSemana : libres); trazo.current = null; } else setEditar({ emp: x.id, dia: null }); }} title={ajeno ? undefined : `Llenar varios días de ${x.nombre}`} className={`flex min-h-11 w-full min-w-0 flex-col justify-center rounded-md text-left ${compacto ? "px-1 text-xs" : "px-2 text-sm"} ${pasada || ajeno ? "" : "cursor-pointer hover:bg-white/10"}`}>
             <span className="w-full truncate font-medium">{compacto ? x.nombre.split(" ")[0] : x.nombre}</span>
-            <span className={`w-full truncate text-xs ${compacto && total > TOPE_SEMANAL ? "text-amber-300" : "text-neutral-400"}`}>{ajeno ? `De ${areaDe(e, x.area)}` : compacto ? duracion(total) : x.puesto}</span>
+            <span className={`w-full truncate text-xs ${compacto && total > TOPE_SEMANAL ? "font-semibold text-neutral-100" : "text-neutral-400"}`}>{ajeno ? `De ${areaDe(e, x.area)}` : compacto ? duracion(total) : x.puesto}</span>
           </button>
         </div>
         {dias.map((d, i) => {
           const tramos = tramosDe(d), cerrado = fechas[i] < hoy || ajeno;
           return (
-            <button key={i} type="button" role="gridcell" disabled={cerrado} aria-label={`${x.nombre}, ${diaCorto(fechas[i])} ${numDia(fechas[i])}: ${describir(x, i)}`} title={describir(x, i)} onClick={() => setEditar({ emp: x.id, dia: i })}
-              className={`group flex min-h-11 min-w-0 flex-col items-stretch justify-center gap-0.5 rounded-md p-0.5 ${fechas[i] === hoy ? "bg-emerald-400/10" : "bg-white/[0.03]"} ${cerrado ? "opacity-60" : "cursor-pointer hover:bg-white/10"}`}>
+            <button key={i} type="button" role="gridcell" disabled={cerrado} aria-label={`${x.nombre}, ${diaCorto(fechas[i])} ${numDia(fechas[i])}: ${describir(x, i)}`} title={describir(x, i)}
+              onPointerDown={(ev) => { if (llenando && ev.pointerType === "mouse" && ev.button === 0) { ev.preventDefault(); porMouse.current = true; empezar(x, [i]); } }}
+              onPointerEnter={(ev) => { if (llenando && ev.pointerType === "mouse" && trazo.current && ev.buttons === 1) aplicar([[x.id, i]], trazo.current); }}
+              onClick={() => { if (!llenando) { setEditar({ emp: x.id, dia: i }); return; } if (porMouse.current) { porMouse.current = false; return; } empezar(x, [i]); trazo.current = null; }}
+              className={`group flex select-none min-h-11 min-w-0 flex-col items-stretch justify-center gap-0.5 rounded-md p-0.5 ${fechas[i] === hoy ? "bg-emerald-400/10" : "bg-white/[0.03]"} ${cerrado ? "opacity-60" : "cursor-pointer hover:bg-white/10"}`}>
               {tramos.map((b) => {
                 const otra = (b.area ?? x.area) !== (area ?? b.area ?? x.area);
-                return <span key={b.ini} className={`min-w-0 rounded px-0.5 text-center leading-5 font-semibold ${compacto ? "text-[11px] tracking-tight" : "text-sm"} ${otra ? "border border-dashed border-white/40 text-neutral-300" : tonoDe(b)}`}>{corto(b)}{b.funcion && <span className={`block truncate font-normal ${compacto ? "text-[10px] leading-3.5" : "pb-0.5 text-xs leading-4"}`}>{b.funcion}</span>}</span>;
+                return <span key={b.ini} className={`min-w-0 rounded px-0.5 text-center leading-5 font-semibold ${compacto ? "text-[11px] tracking-tight" : "text-sm"} ${otra ? "border border-dashed border-white/40 text-neutral-300" : esPincel(b) ? TURNO_ELEGIDO : TURNO}`}>{corto(b)}{b.funcion && <span className={`block truncate font-normal ${compacto ? "text-[10px] leading-3.5" : "pb-0.5 text-xs leading-4"}`}>{b.funcion}</span>}</span>;
               })}
               {!tramos.length && !cerrado && <Plus size={14} aria-hidden className="self-center text-neutral-600 group-hover:text-neutral-200" />}
             </button>
           );
         })}
-        {!compacto && <p className={`flex items-center justify-end pr-3 text-sm ${total > TOPE_SEMANAL ? "text-amber-300" : "text-neutral-400"}`}>{!ajeno && duracion(total)}</p>}
+        {!compacto && <p className={`flex items-center justify-end pr-3 text-sm ${total > TOPE_SEMANAL ? "font-semibold text-neutral-100" : "text-neutral-400"}`}>{!ajeno && duracion(total)}</p>}
       </div>
     );
   };
@@ -76,11 +106,12 @@ export function Cuadricula({ e, area, lunes, quien, compacto: celular }: { e: Es
     const semana = semanaEnCurso(e, x.id, lunes), tramos = tramosDe(semana[dia]), cerrado = fechas[dia] < hoy || ajeno;
     return (
       <li key={x.id} className="border-t border-white/[0.07] first:border-t-0">
-        <button type="button" disabled={cerrado} onClick={() => setEditar({ emp: x.id, dia })} aria-label={`${x.nombre}, ${diaCorto(fechas[dia])} ${numDia(fechas[dia])}: ${describir(x, dia)}`} className={`flex min-h-16 w-full items-center justify-between gap-3 px-4 py-2 text-left ${cerrado ? "opacity-60" : "cursor-pointer hover:bg-white/5"}`}>
+        <button type="button" disabled={cerrado} onClick={() => { if (llenando) { empezar(x, [dia]); trazo.current = null; } else setEditar({ emp: x.id, dia }); }} aria-pressed={llenando && !ajeno ? tiene(x, dia) : undefined} aria-label={`${x.nombre}, ${diaCorto(fechas[dia])} ${numDia(fechas[dia])}: ${describir(x, dia)}`} className={`flex min-h-16 w-full items-center justify-between gap-3 px-4 py-2 text-left ${cerrado ? "opacity-60" : "cursor-pointer hover:bg-white/5"}`}>
+          {llenando && pincel && !ajeno && <span aria-hidden className={`flex size-6 shrink-0 items-center justify-center rounded-md border ${tiene(x, dia) ? "border-emerald-400 bg-emerald-400 text-neutral-950" : "border-white/30"}`}>{tiene(x, dia) && <Check size={16} />}</span>}
           <span className="min-w-0 flex-1"><span className="block truncate font-medium">{x.nombre}</span><span className="block truncate text-sm text-neutral-400">{ajeno ? `De ${areaDe(e, x.area)}` : x.puesto}</span></span>
           <span className="flex shrink-0 flex-col items-end gap-1">
-            {tramos.map((b) => <span key={b.ini} className={`rounded-lg px-2.5 py-1 text-sm ${(b.area ?? x.area) !== (area ?? b.area ?? x.area) ? "border border-dashed border-white/40 text-neutral-300" : tonoDe(b)}`}>{hora(b.ini)} a {hora(b.fin)}{b.funcion && <span className="block text-xs opacity-80">{b.funcion}</span>}</span>)}
-            {!tramos.length && (semana.some(Boolean) || cerrado ? <span className="text-sm text-neutral-400">Descansa</span> : <span className="flex items-center gap-1.5 text-sm text-emerald-400"><Plus size={16} aria-hidden /> Poner turno</span>)}
+            {tramos.map((b) => <span key={b.ini} className={`rounded-lg px-2.5 py-1 text-sm ${(b.area ?? x.area) !== (area ?? b.area ?? x.area) ? "border border-dashed border-white/40 text-neutral-300" : esPincel(b) ? TURNO_ELEGIDO : TURNO}`}>{hora(b.ini)} a {hora(b.fin)}{b.funcion && <span className="block text-xs opacity-80">{b.funcion}</span>}</span>)}
+            {!tramos.length && (semana.some(Boolean) || cerrado || llenando ? <span className="text-sm text-neutral-400">{semana.some(Boolean) || cerrado ? "Descansa" : "Sin turno"}</span> : <span className="flex items-center gap-1.5 text-sm text-emerald-400"><Plus size={16} aria-hidden /> Poner turno</span>)}
           </span>
         </button>
       </li>
@@ -90,9 +121,9 @@ export function Cuadricula({ e, area, lunes, quien, compacto: celular }: { e: Es
   return (
     <div ref={caja} className="flex flex-col gap-4">
       {vacia && (
-        <section className="rounded-2xl border border-emerald-400/40 bg-emerald-400/[0.06] p-5">
+        <section className="rounded-2xl border border-white/15 bg-white/[0.04] p-5">
           <h3 className="text-lg font-semibold">Esta semana está vacía</h3>
-          <p className="mt-1 text-sm text-neutral-300">{hayPrevia ? "Lo más rápido es copiar la anterior y cambiar solo lo necesario." : "Toca a una persona para ponerle su turno."}</p>
+          <p className="mt-1 text-sm text-neutral-300">{hayPrevia ? "Copia la anterior y cambia solo lo necesario, o llénala desde cero aquí abajo." : "Llénala aquí abajo."}</p>
           {(hayPrevia || plantillas.length > 0) && <div className="mt-3 flex flex-wrap gap-2">
             {hayPrevia && <button type="button" onClick={() => conFoto("Se copió la semana anterior.", () => copiarSemana(area, lunes))} className={VERDE}>Copiar semana anterior</button>}
             {plantillas.map((p) => <button key={p.id} type="button" onClick={() => conFoto(`Se usó ${p.nombre}.`, () => usarPlantilla(p.id, lunes))} className={BOTON}>Usar {p.nombre}</button>)}
@@ -100,12 +131,29 @@ export function Cuadricula({ e, area, lunes, quien, compacto: celular }: { e: Es
         </section>
       )}
       {pasada && <p className="text-sm text-neutral-400">Semana pasada: solo se puede consultar.</p>}
-      {compacto && <div className="grid grid-cols-2 gap-1 rounded-xl border border-white/10 p-1">{([["dia", "Ver por día"], ["semana", "Ver la semana"]] as const).map(([k, t]) => <button key={k} type="button" aria-pressed={vista === k} onClick={() => setVista(k)} className={`min-h-10 cursor-pointer rounded-lg text-sm ${vista === k ? "bg-white/15 font-semibold" : "text-neutral-400"}`}>{t}</button>)}</div>}
-      {!pasada && !porDia && <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 text-sm text-neutral-400"><p>Toca un día para poner o cambiar el turno. Toca un nombre para llenar varios días.</p>{!compacto && <span aria-hidden className="flex gap-4 text-xs">{MOMENTOS.map((m) => <span key={m.nombre} className="flex items-center gap-1.5"><span className={`size-3 rounded-sm ${m.tono}`} />{m.nombre}</span>)}</span>}</div>}
-      {aviso && (
+      {!pasada && equipo.length > 0 && <div role="group" aria-label="Cómo llenar el horario" className={`grid grid-cols-2 gap-1 rounded-xl border border-white/10 p-1 ${compacto ? "" : "max-w-md"}`}>{([["persona", "Persona por persona"], ["turno", "Rellenar con un turno"]] as const).map(([k, t]) => <button key={k} type="button" aria-pressed={modo === k} onClick={() => { setModo(k); setAviso(null); }} className={`min-h-10 cursor-pointer rounded-lg px-1 text-sm ${modo === k ? "bg-white/15 font-semibold" : "text-neutral-400"}`}>{t}</button>)}</div>}
+      {llenando && equipo.length > 0 && (
+        <section aria-label="Turno para rellenar" className={`sticky z-20 flex flex-col gap-1 rounded-2xl border border-white/15 bg-[#161616] p-3 ${celular ? "top-0" : "top-16 md:top-0"}`}>
+          <div className={`flex gap-2 ${compacto ? "-mx-3 overflow-x-auto px-3 [scrollbar-width:none]" : "flex-wrap"}`}>
+            {e.turnos.map((t) => <button key={t.id} type="button" aria-pressed={esPincel(t)} onClick={() => { setPincel(t); setCreando(false); }} className={`${PINCEL} ${esPincel(t) ? "border-emerald-400 bg-emerald-400/20 font-semibold text-emerald-200" : "border-white/15 hover:bg-white/5"}`}>{hora(t.ini)} a {hora(t.fin)}</button>)}
+            <button type="button" aria-pressed={!pincel} onClick={() => { setPincel(null); setCreando(false); }} className={`${PINCEL} flex items-center gap-2 ${pincel ? "border-white/15 hover:bg-white/5" : "border-emerald-400 bg-emerald-400/20 font-semibold text-emerald-200"}`}><Eraser size={16} aria-hidden /> Descanso</button>
+            <button type="button" aria-expanded={creando} onClick={() => setCreando(!creando)} className={`${PINCEL} flex items-center gap-2 border-dashed border-white/25 text-neutral-300`}><Plus size={16} aria-hidden /> Otro horario</button>
+          </div>
+          {creando && <OtroHorario choca={() => false} alCrear={(t) => { crearTurno(t.ini, t.fin); setPincel(t); setCreando(false); }} />}
+          <div className="flex flex-wrap items-center justify-between gap-x-4">
+            <label className={`flex min-h-11 cursor-pointer items-center gap-2 text-sm ${pincel ? "" : "invisible"}`}><input type="checkbox" checked={doble} onChange={() => setDoble(!doble)} className="size-5 accent-emerald-400" /> Sumar como doble</label>
+            <button type="button" disabled={!fotos.length} onClick={deshacer} className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-emerald-400 disabled:cursor-default disabled:text-neutral-500"><Undo2 size={16} aria-hidden /> Deshacer</button>
+          </div>
+          {aviso?.alerta && <p role="alert" className="pb-1 text-sm text-amber-300">{aviso.texto}</p>}
+        </section>
+      )}
+      {!pasada && !porDia && <p className="text-sm text-neutral-400">{!llenando ? "Toca un día para poner o cambiar el turno. Toca un nombre para llenar varios días." : `${celular ? "Toca" : "Toca o arrastra sobre"} los días para ponerlo; toca otra vez para quitarlo. Con el nombre se llena de lunes a viernes.`}</p>}
+      {llenando && porDia && <p className="text-sm text-neutral-400">Toca a quienes les toca ese turno.{delPincel && delPincel[dia].pide > 0 && ` Van ${delPincel[dia].hay} de ${delPincel[dia].pide}.`}</p>}
+      {compacto && equipo.length > 0 && <button type="button" onClick={() => setVista(vista === "dia" ? "semana" : "dia")} className="-my-2 min-h-11 cursor-pointer self-end text-sm text-emerald-400">{vista === "dia" ? "Ver la semana" : "Ver por día"}</button>}
+      {aviso && !llenando && (
         <div role="status" className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.05] py-1 pr-2 pl-4 text-sm">
           <p className={`py-2 ${aviso.alerta ? "text-amber-300" : ""}`}>{aviso.texto}</p>
-          {fotos.length > 0 && <button type="button" onClick={() => { restaurar(lunes, fotos.at(-1)!); setFotos(fotos.slice(0, -1)); setAviso(fotos.length > 1 ? { texto: "Se deshizo el cambio." } : null); }} className="flex min-h-11 shrink-0 cursor-pointer items-center gap-2 px-2 font-medium text-emerald-400"><Undo2 size={16} aria-hidden /> Deshacer</button>}
+          {fotos.length > 0 && <button type="button" onClick={() => { deshacer(); if (fotos.length > 1) setAviso({ texto: "Se deshizo el cambio." }); }} className="flex min-h-11 shrink-0 cursor-pointer items-center gap-2 px-2 font-medium text-emerald-400"><Undo2 size={16} aria-hidden /> Deshacer</button>}
         </div>
       )}
 
@@ -120,7 +168,7 @@ export function Cuadricula({ e, area, lunes, quien, compacto: celular }: { e: Es
         <div role="grid" aria-label="Horario de la semana" className={`rounded-2xl border border-white/10 bg-white/[0.02] ${compacto ? "-mx-2 px-1.5 pb-1" : "px-2 pb-2"}`}>
           <div role="row" className={`grid ${cols} gap-1 py-1`}>
             <span />
-            {fechas.map((f) => <span key={f} role="columnheader" className={`flex min-h-11 flex-col justify-center rounded-md text-center text-xs leading-4 ${f === hoy ? "font-semibold text-emerald-400" : "text-neutral-400"}`}>{diaCorto(f)}<span className="block text-sm text-neutral-200">{numDia(f)}</span></span>)}
+            {fechas.map((f, i) => <span key={f} role="columnheader" className={`flex min-h-11 flex-col justify-center rounded-md text-center text-xs leading-4 ${f === hoy ? "font-semibold text-emerald-400" : "text-neutral-400"}`}>{diaCorto(f)}<span className="block text-sm text-neutral-200">{numDia(f)}</span>{delPincel && llenando && delPincel[i].pide > 0 && <span className={`block ${delPincel[i].hay < delPincel[i].pide ? "font-semibold text-neutral-100" : "text-neutral-500"}`}>{delPincel[i].hay} de {delPincel[i].pide}</span>}</span>)}
             {!compacto && <span className="flex items-center justify-end pr-3 text-xs text-neutral-400">Horas</span>}
           </div>
           {equipo.map((x) => fila(x))}
@@ -173,7 +221,7 @@ function Cobertura({ e, area, lunes, compacto, editando, editar, pasada, cols, d
           {dias.map((d, i) => dia !== null && i !== dia ? null : editando
             ? <input key={i} type="number" inputMode="numeric" min={0} max={99} value={d.pide} aria-label={`Gente necesaria ${diaCorto(fechas[i])}, ${corto(t)}`} onChange={(ev) => pedirGente(area, t.id, i, Number(ev.target.value) || 0)} className="min-h-11 w-full min-w-0 rounded-md border border-white/20 bg-[#111] text-center text-base [appearance:textfield]" />
             : dia !== null ? <p key={i} className={`text-right text-sm ${d.pide > d.hay ? "font-semibold text-red-300" : "text-neutral-400"}`}>{d.pide > d.hay ? `${d.pide - d.hay === 1 ? "Falta" : "Faltan"} ${d.pide - d.hay} de ${d.pide}` : `${d.hay} ${d.hay === 1 ? "persona" : "personas"}`}</p>
-            : <p key={i} title={d.pide ? `Hay ${d.hay} de ${d.pide}` : `Hay ${d.hay}`} className={`rounded-md py-1.5 text-center text-sm tabular-nums ${d.pide > d.hay ? "bg-red-400/15 font-semibold text-red-300" : d.pide ? "text-neutral-200" : "text-neutral-500"}`}>{d.hay || d.pide ? d.hay : ""}{d.pide > 0 && <span className="opacity-70">/{d.pide}</span>}</p>)}
+            : <p key={i} title={d.pide ? `Hay ${d.hay} de ${d.pide}` : `Hay ${d.hay}`} className={`rounded-md py-1.5 text-center text-sm tabular-nums ${d.pide > d.hay ? "font-semibold text-red-300" : d.pide ? "text-neutral-200" : "text-neutral-500"}`}>{d.hay || d.pide ? d.hay : ""}{d.pide > 0 && <span className="opacity-70">/{d.pide}</span>}</p>)}
         </div>
       ))}
       {visibles.length === 0 && <p className="px-2 pb-3 text-sm text-neutral-400">Aquí verás cuánta gente hay en cada turno.</p>}
