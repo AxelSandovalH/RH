@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ChevronRight, FileText, Shirt } from "lucide-react";
+import { BotonTema } from "@/components/boton-tema";
 import { Tarjeta } from "@/components/ui";
 import { celularActivo, docsPorEntregar, empleadoDe, type Estado } from "@/lib/prototipo/tienda";
 import { fechaCorta, fechaDe } from "@/lib/prototipo/tiempo";
@@ -32,6 +33,7 @@ export function MisDatos({ e, ir }: { e: Estado; ir: Ir }) {
           <Shirt size={26} aria-hidden className="shrink-0 text-emerald-400" />
         </Tarjeta>
       )}
+      <BotonTema className="border border-white/10 bg-white/[0.03]" />
     </>
   );
 }

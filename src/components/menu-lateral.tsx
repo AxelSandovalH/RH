@@ -5,7 +5,9 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { Blocks, CalendarClock, ClipboardCheck, Fingerprint, Home, Inbox, Lock, Megaphone, Menu, ScanFace, Shirt, Smartphone, UserCog, Users, X } from "lucide-react";
 import { PROTOTIPO } from "@/lib/prototipo/activo";
+import { useAplicarTema } from "@/lib/prototipo/tema";
 import { useTienda } from "@/lib/prototipo/tienda";
+import { BotonTema } from "./boton-tema";
 
 const MODULOS: { href: string; label: string; icon: typeof Home; modulo?: string }[] = [
   { href: "/admin", label: "Inicio", icon: Home },
@@ -33,6 +35,7 @@ const GRUPOS: { titulo?: string; enlaces: Enlace[] }[] = PROTOTIPO
 export function MenuLateral({ pie, modulos = null }: { pie: React.ReactNode; modulos?: string[] | null }) {
   const ruta = usePathname();
   const [abierto, setAbierto] = useState(false);
+  useAplicarTema(PROTOTIPO);
   const pendientes = useTienda().peticiones.filter((p) => p.estado === "pendiente").length;
 
   const enlaces = (
@@ -83,7 +86,7 @@ export function MenuLateral({ pie, modulos = null }: { pie: React.ReactNode; mod
       <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-8 overflow-y-auto border-r border-white/10 bg-[#0b0b0b] p-3 py-6 md:flex">
         {marca}
         {enlaces}
-        <div className="mt-auto">{pie}</div>
+        <div className="mt-auto">{PROTOTIPO && <BotonTema className="mb-2 w-full" />}{pie}</div>
       </aside>
 
       {/* Celular */}
@@ -104,7 +107,7 @@ export function MenuLateral({ pie, modulos = null }: { pie: React.ReactNode; mod
               </button>
             </div>
             {enlaces}
-            <div className="mt-auto">{pie}</div>
+            <div className="mt-auto">{PROTOTIPO && <BotonTema className="mb-2 w-full" />}{pie}</div>
           </aside>
         </div>
       )}
