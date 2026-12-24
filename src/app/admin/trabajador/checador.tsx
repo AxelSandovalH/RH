@@ -9,9 +9,8 @@ import { BORDE, CAMPO, Hoja, VERDE } from "./piezas";
 const VERBO: Record<TipoMarca, string> = { entrada: "Checar entrada", ini_descanso: "Iniciar descanso", fin_descanso: "Terminar descanso", salida: "Checar salida" };
 
 /** Estado del turno y los botones que tocan según el momento. */
-export function Checador({ e }: { e: Estado }) {
+export function Checador({ e, ajustar, setAjustar }: { e: Estado; ajustar: boolean; setAjustar: (v: boolean) => void }) {
   const [accion, setAccion] = useState<TipoMarca | null>(null);
-  const [ajustar, setAjustar] = useState(false);
   const hoy = fechaDe(e.ahora), r = resumenDia(e, YO, hoy), { entrada, salida, descansos } = r.j;
   const enDescanso = descansos.at(-1)?.fin === undefined ? descansos.at(-1) : undefined;
   const sinEnviar = r.j.marcas.some((m) => m.sinEnviar);

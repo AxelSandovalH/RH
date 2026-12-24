@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { CalendarDays, ChevronRight, CircleAlert, Megaphone } from "lucide-react";
 import { Tarjeta } from "@/components/ui";
 import { EMPLEADOS, TOPE_SEMANAL, YO, leerAviso, pedir, resumenDia, salidaPendiente, sigoTrabajando, turnoDe, type Estado } from "@/lib/prototipo/tienda";
@@ -9,6 +10,7 @@ import { H1, type Ir } from "./piezas";
 
 export function Hoy({ e, ir }: { e: Estado; ir: Ir }) {
   const hoy = fechaDe(e.ahora), lunes = lunesDe(hoy);
+  const [ajustar, setAjustar] = useState(false); // hoja "¿A qué hora saliste?"
   const dias = semanaDe(lunes).filter((f) => f <= hoy).map((f) => resumenDia(e, YO, f));
   const ordinarias = dias.reduce((t, d) => t + d.ordinarias, 0), extra = dias.reduce((t, d) => t + d.extra, 0);
   const avisos = e.avisos.filter((a) => !a.retirado && !a.leidos.includes(YO)).sort((a, b) => Number(b.importante) - Number(a.importante) || b.creado - a.creado);
@@ -40,9 +42,9 @@ export function Hoy({ e, ir }: { e: Estado; ir: Ir }) {
         <p className="mt-1 text-neutral-400">{fechaLarga(hoy)}, {hora(e.ahora % 1440)}</p>
       </div>
 
-      <OlvidoSalida e={e} ir={ir} />
+      <OlvidoSalida e={e} ir={ir} yaMeFui={() => setAjustar(true)} />
       {arriba && tarjetaAviso}
-      <Checador key={hoy} e={e} />
+      <Checador key={hoy} e={e} ajustar={ajustar} setAjustar={setAjustar} />
       {!arriba && tarjetaAviso}
 
       <button type="button" onClick={() => ir("horario")} className="flex cursor-pointer items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-left">
@@ -72,10 +74,15 @@ export function Horas({ ordinarias, extra }: { ordinarias: number; extra: number
 }
 
 /** Pregunta al abrir la app si quedó una jornada sin salida. */
-function OlvidoSalida({ e, ir }: { e: Estado; ir: Ir }) {
+function OlvidoSalida({ e, ir, yaMeFui }: { e: Estado; ir: Ir; yaMeFui: () => void }) {
   const p = salidaPendiente(e, YO), hoy = fechaDe(e.ahora);
   if (!p || !p.vencida || p.enPausa) return null;
   const esHoy = p.fecha === hoy;
+  // Cierra el turno de inmediato y enseguida pregunta la hora real.
+  const cerrarTurno = () => {
+    pedir({ emp: YO, tipo: "correccion", fecha: p.fecha, marca: "salida", min: p.fin, motivo: "Olvidé checar mi salida" });
+    yaMeFui();
+  };
   return (
     <section className="rounded-2xl border border-amber-300/50 bg-amber-300/10 p-4">
       <div className="flex gap-3">
@@ -86,7 +93,7 @@ function OlvidoSalida({ e, ir }: { e: Estado; ir: Ir }) {
         </div>
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" onClick={() => (esHoy ? pedir({ emp: YO, tipo: "correccion", fecha: p.fecha, marca: "salida", min: p.fin, motivo: "Olvidé checar mi salida" }) : ir(`dia:${p.fecha}`))}
+        <button type="button" onClick={() => (esHoy ? cerrarTurno() : ir(`dia:${p.fecha}`))}
           className="min-h-11 flex-1 cursor-pointer rounded-xl bg-amber-300 px-4 font-semibold text-neutral-950">{esHoy ? "Ya me fui" : "Decir a qué hora salí"}</button>
         {esHoy && <button type="button" onClick={() => sigoTrabajando(YO)} className="min-h-11 flex-1 cursor-pointer rounded-xl border border-amber-300/50 px-4 font-semibold text-amber-100">Sigo trabajando</button>}
       </div>
