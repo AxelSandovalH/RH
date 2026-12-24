@@ -37,12 +37,12 @@ export function VistaTrabajador() {
         <img src="/brand/xayac-logo-horizontal-blanco.svg" alt="Xayac" className="h-5 w-auto" />
       </header>
 
-      <main className="flex flex-col gap-5 px-4 pt-6 pb-32">
+      <div className="flex flex-col gap-5 px-4 pt-6 pb-32">
         {pantalla === "hoy" && <Hoy solicitud={solicitud} corregir={corregir} verHistorial={() => setPantalla("historial")} />}
         {pantalla === "historial" && <Historial solicitud={solicitud} corregir={corregir} />}
         {pantalla === "correccion" && <Correccion solicitud={solicitud} enviar={setSolicitud} volver={() => setPantalla("historial")} />}
         {pantalla === "datos" && <MisDatos />}
-      </main>
+      </div>
 
       <nav aria-label="Principal" className="fixed inset-x-0 bottom-0 border-t border-white/10 bg-[#0b0b0b]">
         <div className="mx-auto grid max-w-lg grid-cols-3 px-3 pt-2 pb-4">

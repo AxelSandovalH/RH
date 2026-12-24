@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { Blocks, ClipboardCheck, Fingerprint, Home, Lock, Menu, ScanFace, Shirt, Smartphone, Users, X } from "lucide-react";
-import { PanelTrabajador } from "@/components/panel-trabajador";
 
 const MODULOS: { href: string; label: string; icon: typeof Home; modulo?: string }[] = [
   { href: "/admin", label: "Inicio", icon: Home },
@@ -19,7 +18,6 @@ const MODULOS: { href: string; label: string; icon: typeof Home; modulo?: string
 export function MenuLateral({ pie, modulos = null }: { pie: React.ReactNode; modulos?: string[] | null }) {
   const ruta = usePathname();
   const [abierto, setAbierto] = useState(false);
-  const [trabajador, setTrabajador] = useState(false);
 
   const enlaces = (
     <nav className="flex flex-col gap-1">
@@ -42,23 +40,19 @@ export function MenuLateral({ pie, modulos = null }: { pie: React.ReactNode; mod
         );
       })}
 
-      {/* Prototipo: acceso para diseñar la vista del trabajador, aparte de los módulos de RH. */}
+      {/* Prototipo de la vista del trabajador, aparte de los módulos de RH. Se quita antes de llegar a clientes. */}
       <div className="mt-4 border-t border-white/10 pt-4">
-        <button
-          type="button"
-          aria-pressed={trabajador}
-          onClick={() => {
-            setTrabajador(!trabajador);
-            setAbierto(false);
-          }}
-          className={`flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors ${
-            trabajador ? "bg-white/10 text-neutral-100" : "text-neutral-400 hover:bg-white/5 hover:text-neutral-100"
+        <Link
+          href="/admin/trabajador"
+          onClick={() => setAbierto(false)}
+          className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors ${
+            ruta.startsWith("/admin/trabajador") ? "bg-emerald-400/10 font-medium text-emerald-400" : "text-neutral-400 hover:bg-white/5 hover:text-neutral-100"
           }`}
         >
           <Smartphone size={18} />
           Trabajador
           <span className="ml-auto rounded-full bg-amber-400/10 px-2 py-0.5 text-xs font-medium text-amber-300">Prueba</span>
-        </button>
+        </Link>
       </div>
     </nav>
   );
@@ -102,8 +96,6 @@ export function MenuLateral({ pie, modulos = null }: { pie: React.ReactNode; mod
           </aside>
         </div>
       )}
-
-      {trabajador && <PanelTrabajador cerrar={() => setTrabajador(false)} />}
     </>
   );
 }
