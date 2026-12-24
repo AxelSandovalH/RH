@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Bell, CalendarClock, CalendarDays, Clock, FlaskConical, UserRound, X } from "lucide-react";
-import { useTienda, verIngreso, verNotificaciones, type Destino, type Estado } from "@/lib/prototipo/tienda";
+import { Bell, CalendarClock, CalendarDays, Clock, FlaskConical, UserRound, UsersRound, X } from "lucide-react";
+import { avisosDe, empleadoDe, useTienda, verIngreso, verNotificaciones, type Destino, type Estado } from "@/lib/prototipo/tienda";
+import { MiEquipo } from "../encargado/mi-equipo";
 import { Avisos } from "./avisos";
 import { Controles } from "./controles";
 import { DetalleDia, Historial } from "./historial";
@@ -19,6 +20,7 @@ const SECCIONES = [
   { id: "hoy", texto: "Hoy", icono: Clock },
   { id: "historial", texto: "Historial", icono: CalendarDays },
   { id: "horario", texto: "Horario", icono: CalendarClock },
+  { id: "equipo", texto: "Equipo", icono: UsersRound },
   { id: "datos", texto: "Mis datos", icono: UserRound },
 ] as const;
 
@@ -28,8 +30,9 @@ export function VistaTrabajador({ salida }: { salida?: React.ReactNode }) {
   return <App key={e.yo} e={e} salida={salida} />; // cada trabajador empieza de cero
 }
 
-function App({ e, salida }: { e: Estado; salida?: React.ReactNode }) {
-  const [pantalla, setPantalla] = useState<Pantalla>("hoy");
+/** También la usa la vista del encargado: si la persona lo es, aparece la pestaña "Equipo". */
+export function App({ e, salida, inicio = "hoy" }: { e: Estado; salida?: React.ReactNode; inicio?: Pantalla }) {
+  const [pantalla, setPantalla] = useState<Pantalla>(inicio);
   const [controles, setControles] = useState(false);
 
   // Cada pantalla empieza desde arriba.
@@ -38,9 +41,10 @@ function App({ e, salida }: { e: Estado; salida?: React.ReactNode }) {
     raiz.current?.parentElement?.scrollTo(0, 0);
   }, [pantalla, e.ingreso]);
 
+  const secciones = SECCIONES.filter((s) => s.id !== "equipo" || empleadoDe(e, e.yo).encargado);
   const mias = e.notificaciones.filter((n) => n.emp === e.yo && !n.vista);
   const nueva = mias.at(-1);
-  const sinLeer = mias.length + e.avisos.filter((a) => !a.retirado && !a.leidos.includes(e.yo)).length;
+  const sinLeer = mias.length + avisosDe(e, e.yo).filter((a) => !a.leidos.includes(e.yo)).length;
   const abrir = (d: Pantalla) => { verNotificaciones(e.yo); setPantalla(d); };
   const seccion = pantalla.startsWith("dia:") ? "historial" : pantalla === "avisos" ? "hoy" : pantalla === "documentos" ? "datos" : pantalla;
 
@@ -63,6 +67,7 @@ function App({ e, salida }: { e: Estado; salida?: React.ReactNode }) {
         {pantalla === "historial" && <Historial e={e} ir={setPantalla} />}
         {pantalla === "horario" && <Horario e={e} />}
         {pantalla === "avisos" && <Avisos e={e} ir={setPantalla} />}
+        {pantalla === "equipo" && <MiEquipo e={e} compacto />}
         {pantalla === "datos" && <MisDatos e={e} ir={setPantalla} />}
         {pantalla === "documentos" && <MisDocumentos e={e} ir={setPantalla} />}
         {pantalla.startsWith("dia:") && <DetalleDia key={pantalla} e={e} fecha={pantalla.slice(4)} ir={setPantalla} />}
@@ -79,8 +84,8 @@ function App({ e, salida }: { e: Estado; salida?: React.ReactNode }) {
       )}
 
       <nav aria-label="Principal" className="fixed inset-x-0 bottom-0 border-t border-white/10 bg-[#0b0b0b]">
-        <div className="mx-auto grid max-w-lg grid-cols-4 px-2 pt-2 pb-4">
-          {SECCIONES.map(({ id, texto, icono: Icono }) => (
+        <div className={`mx-auto grid max-w-lg px-2 pt-2 pb-4 ${secciones.length > 4 ? "grid-cols-5" : "grid-cols-4"}`}>
+          {secciones.map(({ id, texto, icono: Icono }) => (
             <button key={id} type="button" onClick={() => setPantalla(id)} aria-current={seccion === id ? "page" : undefined}
               className={`flex cursor-pointer flex-col items-center gap-1 py-2 text-sm ${seccion === id ? "font-semibold text-emerald-400" : "text-neutral-400"}`}>
               <Icono size={24} aria-hidden /> {texto}

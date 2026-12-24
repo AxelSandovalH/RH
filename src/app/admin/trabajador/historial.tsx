@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, Paperclip } from "lucide-react";
 import { Etiqueta, Tarjeta } from "@/components/ui";
-import { DIAS_CORRECCION, INICIO_REGISTROS, TEXTO_MARCA, enJornada, nombreDe, pedir, resumenDia, salidaPendiente, type Estado, type TipoMarca } from "@/lib/prototipo/tienda";
+import { textoTurno, DIAS_CORRECCION, INICIO_REGISTROS, TEXTO_MARCA, enJornada, nombreDe, pedir, resumenDia, salidaPendiente, type Estado, type TipoMarca } from "@/lib/prototipo/tienda";
 import { aCampo, deCampo, diaCorto, diasEntre, duracion, fechaDe, fechaLarga, hora, lunesDe, momento, numDia, rangoSemana, semanaDe, sumaDias } from "@/lib/prototipo/tiempo";
 import { descargar } from "@/lib/prototipo/descargar";
 import { csvHistorial, pdfHistorial } from "@/lib/prototipo/reporte";
@@ -88,7 +88,7 @@ export function DetalleDia({ e, fecha, ir }: { e: Estado; fecha: string; ir: Ir 
       <div>
         <h1 className={H1}>{fechaLarga(fecha)}</h1>
         <p className={`mt-1 ${est.color}`}>{est.texto}{d.trabajado > 0 && `, ${duracion(d.trabajado)}`}</p>
-        {d.turno && <p className="text-sm text-neutral-400">Tu turno: {hora(d.turno.ini)} a {hora(d.turno.fin)}, {d.turno.lugar}</p>}
+        {d.turno && <p className="text-sm text-neutral-400">Tu turno: {textoTurno(d.turno)}, {d.turno.lugar}</p>}
       </div>
 
       {d.j.marcas.length > 0 && (

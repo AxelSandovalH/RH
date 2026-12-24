@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { CalendarDays, ChevronRight, CircleAlert, FileUp, Megaphone } from "lucide-react";
 import { Tarjeta } from "@/components/ui";
-import { docsPorEntregar, TOPE_SEMANAL, esNocturno, jornadaActual, leerAviso, pedir, resumenDia, salidaPendiente, sigoTrabajando, turnoDe, type Estado } from "@/lib/prototipo/tienda";
+import { avisosDe, textoTurno, docsPorEntregar, TOPE_SEMANAL, esNocturno, jornadaActual, leerAviso, pedir, resumenDia, salidaPendiente, sigoTrabajando, turnoDe, type Estado } from "@/lib/prototipo/tienda";
 import { duracion, fechaDe, fechaLarga, hora, lunesDe, rangoSemana, semanaDe, sumaDias } from "@/lib/prototipo/tiempo";
 import { Checador } from "./checador";
 import { H1, type Ir } from "./piezas";
@@ -13,7 +13,7 @@ export function Hoy({ e, ir }: { e: Estado; ir: Ir }) {
   const [ajustar, setAjustar] = useState(false); // hoja "¿A qué hora saliste?"
   const dias = semanaDe(lunes).filter((f) => f <= hoy).map((f) => resumenDia(e, e.yo, f));
   const ordinarias = dias.reduce((t, d) => t + d.ordinarias, 0), extra = dias.reduce((t, d) => t + d.extra, 0);
-  const avisos = e.avisos.filter((a) => !a.retirado && !a.leidos.includes(e.yo)).sort((a, b) => Number(b.importante) - Number(a.importante) || b.creado - a.creado);
+  const avisos = avisosDe(e, e.yo).filter((a) => !a.leidos.includes(e.yo)).sort((a, b) => Number(b.importante) - Number(a.importante) || b.creado - a.creado);
   const aviso = avisos[0];
   const faltan = docsPorEntregar(e, e.yo).length;
   const manana = sumaDias(hoy, 1), sigue = turnoDe(e, e.yo, manana);
@@ -57,7 +57,7 @@ export function Hoy({ e, ir }: { e: Estado; ir: Ir }) {
 
       <button type="button" onClick={() => ir("horario")} className="flex cursor-pointer items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-left">
         <CalendarDays size={22} aria-hidden className="shrink-0 text-emerald-400" />
-        <span className="flex-1"><span className="block text-sm text-neutral-400">Mañana</span><span className="block font-semibold">{sigue ? `${hora(sigue.ini)} a ${hora(sigue.fin)}` : "Descansas"}</span>{sigue && <span className="block text-sm text-neutral-400">{sigue.lugar}{esNocturno(sigue) && ", nocturno"}</span>}</span>
+        <span className="flex-1"><span className="block text-sm text-neutral-400">Mañana</span><span className="block font-semibold">{sigue ? textoTurno(sigue) : "Descansas"}</span>{sigue && <span className="block text-sm text-neutral-400">{sigue.lugar}{esNocturno(sigue) && ", nocturno"}</span>}</span>
         <ChevronRight size={20} aria-hidden className="text-neutral-400" />
       </button>
 

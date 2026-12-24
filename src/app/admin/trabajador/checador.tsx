@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { CircleCheck, CloudOff, MapPin, MapPinOff, Moon } from "lucide-react";
-import { empleadoDe, TEXTO_MARCA, cambiarSalidaPedida, checar, enJornada, esNocturno, jornadaActual, turnoDe, resumenDia, type Estado, type Peticion, type TipoMarca } from "@/lib/prototipo/tienda";
+import { esDoble, finActual, siguienteTurno, textoTurno, empleadoDe, TEXTO_MARCA, cambiarSalidaPedida, checar, enJornada, esNocturno, jornadaActual, turnoDe, resumenDia, type Estado, type Peticion, type TipoMarca } from "@/lib/prototipo/tienda";
 import { aCampo, deCampo, duracion, hora } from "@/lib/prototipo/tiempo";
 import { BORDE, CAMPO, Hoja, VERDE } from "./piezas";
 
@@ -12,6 +12,7 @@ const VERBO: Record<TipoMarca, string> = { entrada: "Checar entrada", ini_descan
 export function Checador({ e, ajustar, setAjustar }: { e: Estado; ajustar: boolean; setAjustar: (v: boolean) => void }) {
   const [accion, setAccion] = useState<TipoMarca | null>(null);
   const { fecha: hoy, min: ahora } = jornadaActual(e, e.yo), r = resumenDia(e, e.yo, hoy), { entrada, salida, descansos } = r.j;
+  const otro = siguienteTurno(e, e.yo, hoy), hasta = finActual(e, e.yo, hoy);
   const enDescanso = descansos.at(-1)?.fin === undefined ? descansos.at(-1) : undefined;
   const sinEnviar = r.j.marcas.some((m) => m.sinEnviar);
   const revisar = r.j.marcas.some((m) => m.estado === "por_revisar");
@@ -21,7 +22,7 @@ export function Checador({ e, ajustar, setAjustar }: { e: Estado; ajustar: boole
 
   const caja = "flex flex-col gap-4 rounded-2xl p-5";
   const grande = "min-h-16 cursor-pointer rounded-2xl px-4 text-lg font-semibold";
-  const horario = r.turno ? `${hora(r.turno.ini)} a ${hora(r.turno.fin)}` : "Hoy no tienes turno";
+  const horario = r.turno ? textoTurno(r.turno) : "Hoy no tienes turno";
   const datos = (
     <dl className="grid grid-cols-3 gap-3 border-t border-current/25 pt-3">
       {[["Entrada", entrada ? hora(entrada.min) : "—"], ["Descanso", descansos.length ? duracion(descansos.reduce((t, d) => t + (d.fin ?? ahora) - d.ini, 0)) : "—"], ["Salida", salida ? hora(salida.min) : "—"]].map(([que, valor]) => (
@@ -32,11 +33,12 @@ export function Checador({ e, ajustar, setAjustar }: { e: Estado; ajustar: boole
 
   return (
     <>
-      {!entrada && (
+      {(!entrada || otro) && (
         <section className={`${caja} border border-white/10 bg-white/[0.03]`}>
           <div>
-            <h2 className="text-sm text-neutral-400">Tu turno de hoy</h2>
-            <p className="text-2xl font-semibold tracking-tight">{horario}</p>
+            <h2 className="text-sm text-neutral-400">{otro ? "Tu segundo turno de hoy" : esDoble(r.turno) ? "Hoy tienes doble turno" : "Tu turno de hoy"}</h2>
+            <p className="text-2xl font-semibold tracking-tight">{otro ? `${hora(otro.ini)} a ${hora(otro.fin)}` : horario}</p>
+            {otro && <p className="mt-1 text-sm text-emerald-300">Ya llevas {duracion(r.trabajado)} hoy. Descansa.</p>}
             {r.turno && <p className="mt-1 text-sm text-neutral-400">{r.turno.lugar}</p>}
             {esNocturno(r.turno) && <p className="mt-1 flex items-center gap-2 text-sm text-indigo-300"><Moon size={16} aria-hidden /> Turno nocturno, termina al día siguiente</p>}
           </div>
@@ -48,7 +50,7 @@ export function Checador({ e, ajustar, setAjustar }: { e: Estado; ajustar: boole
         <section className={`${caja} ${enDescanso ? "bg-sky-300" : "bg-emerald-400"} text-[#04130c]`}>
           <div className="flex items-center justify-between">
             <h2 className="font-semibold">{enDescanso ? "Estás en descanso" : "Estás en turno"}</h2>
-            <p className="text-sm">{r.turno ? `Hasta las ${hora(r.turno.fin)}` : "Sin turno asignado"}</p>
+            <p className="text-sm">{hasta !== undefined ? `Hasta las ${hora(hasta)}` : "Sin turno asignado"}</p>
           </div>
           <div>
             <p className="text-5xl font-semibold tracking-tighter tabular-nums">{duracion(enDescanso ? ahora - enDescanso.ini : r.trabajado)}</p>
@@ -66,7 +68,7 @@ export function Checador({ e, ajustar, setAjustar }: { e: Estado; ajustar: boole
         </section>
       )}
 
-      {entrada && salida && (
+      {entrada && salida && !otro && (
         <section className={`${caja} border border-emerald-400/40 bg-emerald-400/10`}>
           <div>
             <h2 className="flex items-center gap-2 font-semibold text-emerald-300"><CircleCheck size={20} aria-hidden /> Terminaste por hoy</h2>
@@ -76,7 +78,7 @@ export function Checador({ e, ajustar, setAjustar }: { e: Estado; ajustar: boole
           {datos}
           {pedida && salida && (
             <div className="border-t border-white/15 pt-4">
-              <p className="text-sm text-neutral-300">{salida.min === r.turno?.fin ? `Pusimos tu salida a las ${hora(salida.min)}, cuando termina tu turno.` : `Tu salida quedó a las ${hora(salida.min)}.`} RH la va a revisar.</p>
+              <p className="text-sm text-neutral-300">{salida.min === hasta ? `Pusimos tu salida a las ${hora(salida.min)}, cuando termina tu turno.` : `Tu salida quedó a las ${hora(salida.min)}.`} RH la va a revisar.</p>
               <button type="button" onClick={() => setAjustar(true)} className={`${BORDE} mt-3 w-full`}>Salí a otra hora</button>
             </div>
           )}
@@ -117,6 +119,7 @@ function Confirmar({ e, tipo, cerrar }: { e: Estado; tipo: TipoMarca; cerrar: ()
   const [motivo, setMotivo] = useState("");
   const [{ fecha, min }] = useState(() => jornadaActual(e, e.yo));
   const turno = turnoDe(e, e.yo, fecha), lugar = turno?.lugar ?? empleadoDe(e, e.yo).lugar;
+  const [termina] = useState(() => finActual(e, e.yo, fecha));
   const enZona = e.ubicacion === "en_zona";
 
   if (paso === "listo") {
@@ -135,7 +138,7 @@ function Confirmar({ e, tipo, cerrar }: { e: Estado; tipo: TipoMarca; cerrar: ()
   return (
     <Hoja titulo={VERBO[tipo]} cerrar={cerrar}>
       <p className="text-5xl font-semibold tracking-tighter">{hora(min)}</p>
-      {tipo === "salida" && turno && min < turno.fin && <p className="text-amber-300">Te faltan {duracion(turno.fin - min)} para terminar tu turno.</p>}
+      {tipo === "salida" && termina !== undefined && min < termina && <p className="text-amber-300">Te faltan {duracion(termina - min)} para terminar tu turno.</p>}
       {enZona ? (
         <p className="flex items-center gap-2 text-emerald-300"><MapPin size={20} aria-hidden /> Estás en {lugar}</p>
       ) : (

@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { ChevronLeft } from "lucide-react";
 import { Etiqueta } from "@/components/ui";
-import { leerAviso, verNotificaciones, type Estado } from "@/lib/prototipo/tienda";
+import { avisosDe, leerAviso, verNotificaciones, type Estado } from "@/lib/prototipo/tienda";
 import { momento } from "@/lib/prototipo/tiempo";
 import { H1, type Ir } from "./piezas";
 
@@ -11,7 +11,7 @@ export function Avisos({ e, ir }: { e: Estado; ir: Ir }) {
   useEffect(() => {
     verNotificaciones(e.yo);
   }, [e.yo]);
-  const avisos = e.avisos.filter((a) => !a.retirado).sort((a, b) => b.creado - a.creado);
+  const avisos = avisosDe(e, e.yo).sort((a, b) => b.creado - a.creado);
   const notis = e.notificaciones.filter((n) => n.emp === e.yo).sort((a, b) => b.t - a.t || b.id - a.id).slice(0, 20);
   return (
     <>

@@ -6,7 +6,7 @@ import { Etiqueta, Tarjeta, Titulo } from "@/components/ui";
 import { leerArchivo } from "@/lib/prototipo/archivos";
 import { descargar } from "@/lib/prototipo/descargar";
 import { pdfHistorial } from "@/lib/prototipo/reporte";
-import { INICIO_REGISTROS, TIPOS_DOC, anotarDescarga, TEXTO_MARCA, darDeBaja, docDe, reactivar, editarEmpleado, empleadoDe, esNocturno, pedirDocumento, resumenDia, subirDocumento, type Estado, type Tallas, type TipoDoc } from "@/lib/prototipo/tienda";
+import { areaDe, corridos, textoTurno, INICIO_REGISTROS, TIPOS_DOC, anotarDescarga, TEXTO_MARCA, darDeBaja, docDe, reactivar, editarEmpleado, empleadoDe, esNocturno, pedirDocumento, resumenDia, subirDocumento, type Estado, type Tallas, type TipoDoc } from "@/lib/prototipo/tienda";
 import { diaCorto, duracion, fechaCorta, fechaDe, hora, lunesDe, momento, numDia, rangoSemana, semanaDe, sumaDias } from "@/lib/prototipo/tiempo";
 import { BORDE, Celular, VERDE } from "./celular";
 import { Semanas } from "../../trabajador/historial";
@@ -40,7 +40,7 @@ function Resumen({ e, emp, verHistorial }: { e: Estado; emp: string; verHistoria
   const x = empleadoDe(e, emp);
   const [borrador, setBorrador] = useState<typeof x | null>(null);
   const lunes = lunesDe(fechaDe(e.ahora)), semana = [lunes, sumaDias(lunes, 7)].find((l) => e.horarios[emp][l]?.dias?.some(Boolean));
-  const datos = [["CURP", x.curp || "Sin registrar"], ["Teléfono", x.telefono || "Sin registrar"], ["Servicio", x.servicio || "Sin registrar"], ["Cliente o punto", x.cliente || "Sin registrar"], ["Lugar", x.lugar], ["Ingreso", `${fechaCorta(x.ingreso)} ${x.ingreso.slice(0, 4)}`]];
+  const datos = [["CURP", x.curp || "Sin registrar"], ["Teléfono", x.telefono || "Sin registrar"], ["Área", areaDe(e, x.area) + (x.encargado ? " (encargado)" : "")], ["Servicio", x.servicio || "Sin registrar"], ["Cliente o punto", x.cliente || "Sin registrar"], ["Lugar", x.lugar], ["Ingreso", `${fechaCorta(x.ingreso)} ${x.ingreso.slice(0, 4)}`]];
   return (
     <div className="flex flex-col gap-4">
       <div className="grid gap-4 lg:grid-cols-2">
@@ -48,7 +48,7 @@ function Resumen({ e, emp, verHistorial }: { e: Estado; emp: string; verHistoria
           <Cabeza titulo="Datos">{!borrador && <button type="button" onClick={() => setBorrador(x)} className={ENLACE}>Editar</button>}</Cabeza>
           {borrador ? (
             <form onSubmit={(ev) => { ev.preventDefault(); editarEmpleado(borrador); setBorrador(null); }}>
-              <CamposEmpleado x={borrador} cambiar={setBorrador} fijo />
+              <CamposEmpleado e={e} x={borrador} cambiar={setBorrador} fijo />
               <div className="mt-4 flex gap-2"><button type="submit" disabled={!borrador.nombre.trim() || !borrador.puesto.trim()} className={`${VERDE} disabled:opacity-40`}>Guardar</button><button type="button" onClick={() => setBorrador(null)} className={BORDE}>Cancelar</button></div>
             </form>
           ) : <dl className="divide-y divide-white/[0.07] text-sm">{datos.map(([q, v]) => <div key={q} className="flex justify-between gap-4 py-2.5"><dt className="shrink-0 text-neutral-400">{q}</dt><dd className={`min-w-0 text-right break-words ${v === "Sin registrar" ? "text-neutral-500" : ""}`}>{v}</dd></div>)}</dl>}
@@ -70,7 +70,7 @@ function Resumen({ e, emp, verHistorial }: { e: Estado; emp: string; verHistoria
               return (
                 <li key={f} className={`flex items-center gap-4 rounded-xl border px-3 py-2.5 text-sm md:flex-col md:items-start md:gap-1 ${hoy ? "border-emerald-400/60 bg-emerald-400/10" : "border-white/10"}`}>
                   <span className={`w-14 shrink-0 md:w-auto ${hoy ? "text-emerald-300" : "text-neutral-400"}`}>{diaCorto(f)} {numDia(f)}</span>
-                  {t ? <span className="flex gap-1 font-medium whitespace-nowrap md:flex-col md:gap-0"><span>{hora(t.ini)}</span><span className="md:hidden">a</span><span>{hora(t.fin)}{esNocturno(t) && <Moon size={13} aria-label="del día siguiente" className="ml-1 inline text-indigo-300" />}</span></span> : <span className="text-neutral-500">Descansa</span>}
+                  {t ? <span className="flex gap-1 font-medium whitespace-nowrap md:flex-col md:gap-0">{corridos(t).map((b, k) => <span key={b.ini} className={k ? "md:mt-1.5 md:border-t md:border-white/10 md:pt-1.5" : ""}>{k > 0 && <span className="md:hidden">y </span>}{hora(b.ini)}<span className="md:hidden"> a </span><span className="md:block">{hora(b.fin)}{esNocturno(t) && <Moon size={13} aria-label="del día siguiente" className="ml-1 inline text-indigo-300" />}</span></span>)}</span> : <span className="text-neutral-500">Descansa</span>}
                 </li>
               );
             })}
@@ -139,7 +139,7 @@ function HistorialSemanal({ e, emp }: { e: Estado; emp: string }) {
   const filas = dias.map((d) => {
     const futuro = d.fecha > hoy;
     return {
-      d, turno: d.turno ? `${hora(d.turno.ini)} a ${hora(d.turno.fin)}` : "Descansa", descanso: d.j.descansos.map((y) => `${hora(y.ini)} a ${y.fin ? hora(y.fin) : "…"}`).join(", "),
+      d, turno: d.turno ? textoTurno(d.turno) : "Descansa", descanso: d.j.descansos.map((y) => `${hora(y.ini)} a ${y.fin ? hora(y.fin) : "…"}`).join(", "),
       estado: futuro ? (d.turno ? "Por venir" : "") : d.estado === "descanso" ? "" : d.estado === "sin_salida" ? "Falta su salida" : ESTADO_DIA[d.estado].texto,
       color: futuro ? "text-neutral-500" : ESTADO_DIA[d.estado].color,
       extra: [d.j.marcas.some((m) => m.estado === "por_revisar") && "Por revisar", d.j.marcas.some((m) => m.corregida && m.estado === "ok") && "Corregido"].filter(Boolean).join(", "),

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { Blocks, CalendarClock, ClipboardCheck, Fingerprint, Home, Inbox, Lock, Megaphone, Menu, ScanFace, Shirt, Smartphone, Users, X } from "lucide-react";
+import { Blocks, CalendarClock, ClipboardCheck, Fingerprint, Home, Inbox, Lock, Megaphone, Menu, ScanFace, Shirt, Smartphone, UserCog, Users, X } from "lucide-react";
 import { PROTOTIPO } from "@/lib/prototipo/activo";
 import { useTienda } from "@/lib/prototipo/tienda";
 
@@ -26,7 +26,7 @@ const GRUPOS: { titulo?: string; enlaces: Enlace[] }[] = PROTOTIPO
       { titulo: "Diario", enlaces: [...de("/admin", "/admin/asistencia"), { href: "/admin/peticiones", label: "Peticiones", icon: Inbox }] },
       { titulo: "Equipo", enlaces: [...de("/admin/empleados"), { href: "/admin/horarios", label: "Horarios", icon: CalendarClock }, { href: "/admin/avisos", label: "Avisos", icon: Megaphone }] },
       { titulo: "Según tu plan", enlaces: de("/admin/uniformes", "/admin/rostros", "/admin/huellas", "/admin/modulos") },
-      { titulo: "En prueba", enlaces: [{ href: "/admin/trabajador", label: "Trabajador", icon: Smartphone }] },
+      { titulo: "En prueba", enlaces: [{ href: "/admin/trabajador", label: "Trabajador", icon: Smartphone }, { href: "/admin/encargado", label: "Encargado", icon: UserCog }] },
     ]
   : [{ enlaces: MODULOS }];
 

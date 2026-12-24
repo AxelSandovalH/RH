@@ -1,7 +1,7 @@
 // Historial de jornada para descargar (PDF y CSV).
 
 import { ANCHO, Pdf } from "./pdf";
-import { TEXTO_MARCA, TIPOS_DOC, empleadoDe, resumenDia, type Documento, type Estado } from "./tienda";
+import { textoTurno, TEXTO_MARCA, TIPOS_DOC, empleadoDe, resumenDia, type Documento, type Estado } from "./tienda";
 import { diaCorto, diasEntre, duracion, fechaCorta, fechaDe, hora, momento, sumaDias } from "./tiempo";
 
 export const EMPRESA = { nombre: "Empresa Demo, S.A. de C.V.", rfc: "[RFC de la empresa]" };
@@ -16,7 +16,7 @@ function filas(e: Estado, emp: string, desde: string, hasta: string) {
     const corregida = d.j.marcas.some((m) => m.corregida && m.estado === "ok"), revisar = d.j.marcas.some((m) => m.estado === "por_revisar");
     return {
       d, obs: [ESTADOS[d.estado], corregida && "Corregido por RH", revisar && "Por revisar en RH"].filter(Boolean).join(". "),
-      celdas: [`${diaCorto(d.fecha)} ${fechaCorta(d.fecha)}`, d.turno ? `${hora(d.turno.ini)} a ${hora(d.turno.fin)}` : "", d.j.entrada ? hora(d.j.entrada.min) : "",
+      celdas: [`${diaCorto(d.fecha)} ${fechaCorta(d.fecha)}`, textoTurno(d.turno), d.j.entrada ? hora(d.j.entrada.min) : "",
         d.j.descansos.map((x) => `${hora(x.ini)} a ${x.fin ? hora(x.fin) : ""}`).join(", "), d.j.salida ? hora(d.j.salida.min) : "", d.ordinarias ? duracion(d.ordinarias) : "", d.extra ? duracion(d.extra) : ""],
     };
   });

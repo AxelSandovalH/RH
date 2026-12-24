@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { ChevronRight, Plus } from "lucide-react";
 import { Etiqueta, Titulo } from "@/components/ui";
-import { celularActivo, docsPorEntregar, fichaPorAbrir, pedirFicha, useTienda, type Empleado, type Estado } from "@/lib/prototipo/tienda";
+import { areaDe, celularActivo, docsPorEntregar, fichaPorAbrir, pedirFicha, useTienda, type Empleado, type Estado } from "@/lib/prototipo/tienda";
 import { fechaDe, lunesDe, sumaDias } from "@/lib/prototipo/tiempo";
 import { VERDE } from "./celular";
 import { Alta } from "./alta";
@@ -35,7 +35,7 @@ export function Lista() {
     return () => window.removeEventListener("xayac:menu", alMenu);
   }, []);
   const [ver, setVer] = useState<"activos" | "celular" | "bajas" | "todos">("activos");
-  const lista = e.empleados.filter((x) => (ver === "todos" || (ver === "bajas") === !!x.baja) && (ver !== "celular" || !celularActivo(e.accesos[x.id])) && `${x.nombre} ${x.id} ${x.puesto} ${x.servicio}`.toLowerCase().includes(buscar.trim().toLowerCase()));
+  const lista = e.empleados.filter((x) => (ver === "todos" || (ver === "bajas") === !!x.baja) && (ver !== "celular" || !celularActivo(e.accesos[x.id])) && `${x.nombre} ${x.id} ${x.puesto} ${x.servicio} ${areaDe(e, x.area)}`.toLowerCase().includes(buscar.trim().toLowerCase()));
   if (vista === "alta") return <Alta e={e} salir={(emp) => setVista(emp ?? "lista")} />;
   if (e.empleados.some((x) => x.id === vista)) return <Ficha key={vista} e={e} emp={vista} volver={() => setVista("lista")} />;
   return (
@@ -45,7 +45,7 @@ export function Lista() {
         <button type="button" onClick={() => setVista("alta")} className={`${VERDE} mb-6 flex items-center gap-2`}><Plus size={18} aria-hidden /> Nuevo empleado</button>
       </div>
       <div className="mb-4 flex flex-wrap gap-2">
-      <input aria-label="Buscar persona" value={buscar} onChange={(ev) => setBuscar(ev.target.value)} placeholder="Buscar por nombre, número o servicio" className="min-h-11 min-w-56 flex-1 rounded-lg border border-white/15 bg-transparent px-3 text-base md:max-w-md" />
+      <input aria-label="Buscar persona" value={buscar} onChange={(ev) => setBuscar(ev.target.value)} placeholder="Buscar por nombre, número o área" className="min-h-11 min-w-56 flex-1 rounded-lg border border-white/15 bg-transparent px-3 text-base md:max-w-md" />
       <select aria-label="Mostrar" value={ver} onChange={(ev) => setVer(ev.target.value as typeof ver)} className="min-h-11 rounded-lg border border-white/15 bg-[#111] px-3 text-sm"><option value="activos">Activos</option><option value="celular">Sin celular</option><option value="bajas">Bajas</option><option value="todos">Todos</option></select>
       </div>
       <ul className="divide-y divide-white/10 rounded-2xl border border-white/10 bg-white/[0.03]">
@@ -54,7 +54,7 @@ export function Lista() {
           return (
             <li key={x.id}>
               <button type="button" onClick={() => setVista(x.id)} className="flex w-full cursor-pointer flex-wrap items-center gap-x-6 gap-y-2 p-4 text-left hover:bg-white/[0.04]">
-                <span className="min-w-44 flex-1"><span className="block font-semibold">{x.nombre}</span><span className="block text-sm text-neutral-400">{[x.id, x.puesto, x.servicio].filter(Boolean).join(" · ")}</span></span>
+                <span className="min-w-44 flex-1"><span className="block font-semibold">{x.nombre}</span><span className="block text-sm text-neutral-400">{[x.id, x.puesto, areaDe(e, x.area)].filter(Boolean).join(" · ")}</span></span>
                 <span className="flex flex-wrap gap-2">{x.baja ? <Etiqueta>Baja</Etiqueta> : p.length ? p.map((t) => <Etiqueta key={t} color={t === "Sin celular" || t === "Sin horario" ? "rojo" : "ambar"}>{t}</Etiqueta>) : <Etiqueta color="verde">Completo</Etiqueta>}</span>
                 <ChevronRight size={18} aria-hidden className="ml-auto text-neutral-500" />
               </button>

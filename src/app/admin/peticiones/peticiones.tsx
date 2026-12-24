@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { VerDocumento } from "@/app/admin/empleados/_prototipo/ver-documento";
 import { Etiqueta, Vacio } from "@/components/ui";
-import { TEXTO_MARCA, TIPOS_DOC, enJornada, marcaVigente, nombreDe, resolver, resumenDia, turnoDe, useTienda, type Ajustes, type Estado, type Peticion, type TipoMarca } from "@/lib/prototipo/tienda";
+import { areaDe, empleadoDe, textoTurno, TEXTO_MARCA, TIPOS_DOC, enJornada, marcaVigente, nombreDe, resolver, resumenDia, turnoDe, useTienda, type Ajustes, type Estado, type Peticion, type TipoMarca } from "@/lib/prototipo/tienda";
 import { aCampo, deCampo, duracion, fechaLarga, hora, momento } from "@/lib/prototipo/tiempo";
 
 const TIPOS: Record<Peticion["tipo"], string> = { correccion: "Corrección", zona: "Fuera de zona", justificante: "Justificante", documento: "Documento" };
@@ -58,10 +58,11 @@ function Tarjeta({ e, p }: { e: Estado; p: Peticion }) {
   const ajustes = Object.fromEntries(campos.filter((t) => horas[t]).map((t) => [t, enJornada(e, p.emp, p.fecha, deCampo(horas[t]!))])) as Ajustes;
   const orden = ajustes.entrada === undefined || ajustes.salida === undefined || ajustes.salida > ajustes.entrada;
   const descanso = j.descansos.map((d) => ({ ini: p.marca === "ini_descanso" ? ajustes.ini_descanso ?? d.ini : d.ini, fin: p.marca === "fin_descanso" ? ajustes.fin_descanso ?? d.fin : d.fin }));
-  const totalDia = ajustes.entrada === undefined || ajustes.salida === undefined ? null : Math.max(0, ajustes.salida - ajustes.entrada - descanso.reduce((t, d) => t + (d.fin ?? ajustes.salida!) - d.ini, 0));
+  const hueco = j.pares.slice(1).reduce((t, x, i) => t + x.entrada.min - (j.pares[i].salida?.min ?? x.entrada.min), 0); // entre los dos turnos de un doble
+  const totalDia = ajustes.entrada === undefined || ajustes.salida === undefined ? null : Math.max(0, ajustes.salida - ajustes.entrada - hueco - descanso.reduce((t, d) => t + (d.fin ?? ajustes.salida!) - d.ini, 0));
   const guardar = () => resolver(p.id, true, respuesta.trim(), ajustes);
   const doc = e.documentos.find((d) => d.id === p.docId);
-  const datos: [string, string][] = doc ? [["Archivo", doc.nombre]] : [["Día", fechaLarga(p.fecha)], ["Su turno", turno ? `${hora(turno.ini)} a ${hora(turno.fin)}, ${turno.lugar}` : "Sin turno ese día"]];
+  const datos: [string, string][] = doc ? [["Archivo", doc.nombre]] : [["Día", fechaLarga(p.fecha)], ["Su turno", turno ? `${textoTurno(turno)}, ${turno.lugar}` : "Sin turno ese día"]];
   if (p.tipo === "correccion" && p.estado === "pendiente") datos.push(["Registro actual", actual && actual.id !== p.marcaId ? hora(actual.min) : "Sin registro"]);
   if (p.tipo === "zona" && nota) datos.push(["Ubicación", nota]);
   if (!doc) datos.push(["Motivo", p.motivo]);
@@ -71,7 +72,7 @@ function Tarjeta({ e, p }: { e: Estado; p: Peticion }) {
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="font-semibold">{nombreDe(p.emp)}</h2>
-          <p className="text-sm text-neutral-400">{TIPOS[p.tipo]}, enviada el {momento(p.creada)}</p>
+          <p className="text-sm text-neutral-400">{areaDe(e, empleadoDe(e, p.emp).area)}. {TIPOS[p.tipo]}, enviada el {momento(p.creada)}</p>
         </div>
         <Etiqueta color={COLOR[p.estado]}>{TEXTO[p.estado]}</Etiqueta>
       </div>
@@ -81,6 +82,7 @@ function Tarjeta({ e, p }: { e: Estado; p: Peticion }) {
       <dl className="flex flex-col gap-1 text-sm">
         {datos.map(([que, valor]) => <div key={que} className="flex gap-3"><dt className="w-28 shrink-0 text-neutral-400">{que}</dt><dd className="min-w-0 break-words">{valor}</dd></div>)}
       </dl>
+      {p.visto && <p className={`rounded-lg px-3 py-2 text-sm ${p.visto.ok ? "bg-emerald-400/10 text-emerald-300" : "bg-amber-300/10 text-amber-200"}`}>{p.visto.quien}, encargado: {p.visto.ok ? "de acuerdo" : "no coincide"}{p.visto.nota && `. ${p.visto.nota}`}</p>}
       {doc && <VerDocumento e={e} d={doc} quien="RH" />}
       {p.archivo && (
         <div className="text-sm">

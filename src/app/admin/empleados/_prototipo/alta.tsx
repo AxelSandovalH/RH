@@ -13,7 +13,7 @@ const DIAS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 const PASOS = ["Datos", "Horario", "Documentos", "Celular"];
 
 /** Datos de la persona; los usan el alta y la ficha. */
-export function CamposEmpleado({ x, cambiar, fijo }: { x: Empleado; cambiar: (x: Empleado) => void; fijo?: boolean }) {
+export function CamposEmpleado({ e, x, cambiar, fijo }: { e: Estado; x: Empleado; cambiar: (x: Empleado) => void; fijo?: boolean }) {
   const campo = (k: keyof Empleado, etiqueta: string, extra: Record<string, unknown> = {}) => (
     <label className="flex flex-col gap-1 text-sm text-neutral-300">{etiqueta}
       <input value={x[k] as string} onChange={(ev) => cambiar({ ...x, [k]: k === "curp" ? ev.target.value.toUpperCase().trim() : ev.target.value })} className={CAMPO} {...extra} />
@@ -32,8 +32,15 @@ export function CamposEmpleado({ x, cambiar, fijo }: { x: Empleado; cambiar: (x:
         {x.curp && !x.curp.startsWith("[") && !curpValida(x.curp) && <p className="mt-1 text-sm text-amber-300">No parece una CURP válida. Revísala.</p>}
       </div>
       {campo("ingreso", "Fecha de ingreso", { type: "date", required: true })}
+      <label className="flex flex-col gap-1 text-sm text-neutral-300">Área
+        <select value={x.area} onChange={(ev) => cambiar({ ...x, area: ev.target.value })} className={CAMPO}>{e.areas.map((a) => <option key={a.id} value={a.id}>{a.nombre}</option>)}</select>
+      </label>
       <label className="flex flex-col gap-1 text-sm text-neutral-300">Lugar de trabajo
         <select value={x.lugar} onChange={(ev) => cambiar({ ...x, lugar: ev.target.value })} className={CAMPO}>{LUGARES.map((l) => <option key={l}>{l}</option>)}</select>
+      </label>
+      <label className="flex cursor-pointer items-start gap-3 text-sm sm:col-span-2">
+        <input type="checkbox" checked={!!x.encargado} onChange={(ev) => cambiar({ ...x, encargado: ev.target.checked || undefined })} className="mt-0.5 size-5 accent-emerald-400" />
+        <span><span className="block">Encargado de su área</span><span className="text-neutral-400">Desde su app hace el horario de su equipo. No ve CURP, contratos ni expedientes.</span></span>
       </label>
     </div>
   );
@@ -41,13 +48,13 @@ export function CamposEmpleado({ x, cambiar, fijo }: { x: Empleado; cambiar: (x:
 
 export function Alta({ e, salir }: { e: Estado; salir: (emp?: string) => void }) {
   const [paso, setPaso] = useState(0);
-  const [x, setX] = useState<Empleado>(() => ({ id: siguienteNumero(e), nombre: "", puesto: "", servicio: "", cliente: "", tallas: SIN_TALLAS, rostro: false, curp: "", telefono: "", lugar: LUGARES[0], ingreso: fechaDe(e.ahora) }));
+  const [x, setX] = useState<Empleado>(() => ({ id: siguienteNumero(e), nombre: "", puesto: "", servicio: "", cliente: "", tallas: SIN_TALLAS, rostro: false, area: e.areas[0].id, curp: "", telefono: "", lugar: LUGARES[0], ingreso: fechaDe(e.ahora) }));
   const [dias, setDias] = useState([true, true, true, true, true, false, false]);
   const [horas, setHoras] = useState({ ini: "08:00", fin: "17:00" });
   const [docs, setDocs] = useState<TipoDoc[]>(["curp", "fiscal", "domicilio"]);
   const [conHorario, setConHorario] = useState(true);
   const repetido = paso === 0 && e.empleados.some((y) => y.id === x.id.trim());
-  const ini = horas.ini ? deCampo(horas.ini) : 0, fin0 = horas.fin ? deCampo(horas.fin) : 0, turno: Turno = { ini, fin: fin0 < ini ? fin0 + DIA : fin0, lugar: x.lugar };
+  const ini = horas.ini ? deCampo(horas.ini) : 0, fin0 = horas.fin ? deCampo(horas.fin) : 0, turno: Turno = { ini, fin: fin0 < ini ? fin0 + DIA : fin0, lugar: x.lugar, tramos: [{ ini, fin: fin0 < ini ? fin0 + DIA : fin0, area: x.area }] };
   const malo = !horas.ini || !horas.fin || ini === fin0 || !dias.some(Boolean), total = minutosTurno(turno) * dias.filter(Boolean).length;
   const invitacion = paso === 3 ? invitacionVigente(e, x.id) : undefined;
   const terminar = () => { darDeAlta(x, docs, conHorario ? dias.map((d) => (d ? { ...turno } : null)) : null); setPaso(3); };
@@ -63,7 +70,7 @@ export function Alta({ e, salir }: { e: Estado; salir: (emp?: string) => void })
       <div className="max-w-3xl">
         {paso === 0 && (
           <form onSubmit={(ev) => { ev.preventDefault(); if (!repetido) { setX({ ...x, id: x.id.trim(), nombre: x.nombre.trim(), puesto: x.puesto.trim() }); setPaso(1); } }}>
-            <CamposEmpleado x={x} cambiar={setX} />
+            <CamposEmpleado e={e} x={x} cambiar={setX} />
             {repetido && <p role="alert" className="mt-3 text-sm text-red-400">Ese número ya lo tiene {e.empleados.find((y) => y.id === x.id.trim())!.nombre}.</p>}
             <p className="mt-3 text-sm text-neutral-400">La CURP, el teléfono y las tallas se pueden agregar después en su ficha.</p>
             <button type="submit" disabled={!x.nombre.trim() || !x.puesto.trim() || !x.id.trim() || repetido} className={`${VERDE} mt-5 disabled:opacity-40`}>Continuar</button>
