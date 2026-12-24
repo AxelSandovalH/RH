@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { Blocks, ClipboardCheck, Fingerprint, Home, Lock, Menu, ScanFace, Shirt, Smartphone, Users, X } from "lucide-react";
+import { Blocks, CalendarClock, ClipboardCheck, Fingerprint, Home, Inbox, Lock, Megaphone, Menu, ScanFace, Shirt, Smartphone, Users, X } from "lucide-react";
+import { useTienda } from "@/lib/prototipo/tienda";
 
 const MODULOS: { href: string; label: string; icon: typeof Home; modulo?: string }[] = [
   { href: "/admin", label: "Inicio", icon: Home },
@@ -15,9 +16,18 @@ const MODULOS: { href: string; label: string; icon: typeof Home; modulo?: string
   { href: "/admin/modulos", label: "Módulos", icon: Blocks },
 ];
 
+// Prototipo con datos inventados: se quita (o pasa a MODULOS) antes de llegar a clientes.
+const PRUEBA: { href: string; label: string; icon: typeof Home }[] = [
+  { href: "/admin/trabajador", label: "Trabajador", icon: Smartphone },
+  { href: "/admin/peticiones", label: "Peticiones", icon: Inbox },
+  { href: "/admin/horarios", label: "Horarios", icon: CalendarClock },
+  { href: "/admin/avisos", label: "Avisos", icon: Megaphone },
+];
+
 export function MenuLateral({ pie, modulos = null }: { pie: React.ReactNode; modulos?: string[] | null }) {
   const ruta = usePathname();
   const [abierto, setAbierto] = useState(false);
+  const pendientes = useTienda().peticiones.filter((p) => p.estado === "pendiente").length;
 
   const enlaces = (
     <nav className="flex flex-col gap-1">
@@ -40,19 +50,24 @@ export function MenuLateral({ pie, modulos = null }: { pie: React.ReactNode; mod
         );
       })}
 
-      {/* Prototipo de la vista del trabajador, aparte de los módulos de RH. Se quita antes de llegar a clientes. */}
-      <div className="mt-4 border-t border-white/10 pt-4">
-        <Link
-          href="/admin/trabajador"
-          onClick={() => setAbierto(false)}
-          className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors ${
-            ruta.startsWith("/admin/trabajador") ? "bg-emerald-400/10 font-medium text-emerald-400" : "text-neutral-400 hover:bg-white/5 hover:text-neutral-100"
-          }`}
-        >
-          <Smartphone size={18} />
-          Trabajador
-          <span className="ml-auto rounded-full bg-amber-400/10 px-2 py-0.5 text-xs font-medium text-amber-300">Prueba</span>
-        </Link>
+      <div className="mt-4 flex flex-col gap-1 border-t border-white/10 pt-4">
+        <p className="mb-1 px-3 text-xs text-amber-300">En prueba</p>
+        {PRUEBA.map(({ href, label, icon: Icono }) => (
+          <Link
+            key={href}
+            href={href}
+            onClick={() => setAbierto(false)}
+            className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors ${
+              ruta.startsWith(href) ? "bg-emerald-400/10 font-medium text-emerald-400" : "text-neutral-400 hover:bg-white/5 hover:text-neutral-100"
+            }`}
+          >
+            <Icono size={18} />
+            {label}
+            {href === "/admin/peticiones" && pendientes > 0 && (
+              <span className="ml-auto rounded-full bg-amber-300 px-2 text-xs font-semibold text-neutral-950" aria-label={`${pendientes} pendientes`}>{pendientes}</span>
+            )}
+          </Link>
+        ))}
       </div>
     </nav>
   );
@@ -68,7 +83,7 @@ export function MenuLateral({ pie, modulos = null }: { pie: React.ReactNode; mod
   return (
     <>
       {/* Escritorio */}
-      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-8 border-r border-white/10 bg-[#0b0b0b] p-3 py-6 md:flex">
+      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-8 overflow-y-auto border-r border-white/10 bg-[#0b0b0b] p-3 py-6 md:flex">
         {marca}
         {enlaces}
         <div className="mt-auto">{pie}</div>
@@ -84,7 +99,7 @@ export function MenuLateral({ pie, modulos = null }: { pie: React.ReactNode; mod
       </header>
       {abierto && (
         <div className="fixed inset-0 z-30 bg-black/70 md:hidden" onClick={() => setAbierto(false)}>
-          <aside className="flex h-full w-72 flex-col gap-8 border-r border-white/10 bg-[#0b0b0b] p-3 py-6" onClick={(e) => e.stopPropagation()}>
+          <aside className="flex h-full w-72 flex-col gap-8 overflow-y-auto border-r border-white/10 bg-[#0b0b0b] p-3 py-6" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-start justify-between">
               {marca}
               <button onClick={() => setAbierto(false)} aria-label="Cerrar menú">

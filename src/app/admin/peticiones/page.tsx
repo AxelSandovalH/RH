@@ -1,0 +1,15 @@
+import type { Metadata } from "next";
+import { Titulo } from "@/components/ui";
+import { Peticiones } from "./peticiones";
+
+export const metadata: Metadata = { title: "Peticiones · Xayac" };
+
+// Prototipo con datos inventados: no lee ni guarda nada en la base de datos.
+export default function Page() {
+  return (
+    <>
+      <Titulo descripcion="Correcciones, checadas fuera de zona y justificantes de tu equipo. Prueba con datos inventados.">Peticiones</Titulo>
+      <Peticiones />
+    </>
+  );
+}

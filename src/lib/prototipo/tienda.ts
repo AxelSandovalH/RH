@@ -1,0 +1,265 @@
+"use client";
+
+// PROTOTIPO: datos INVENTADOS que comparten la vista del trabajador y los módulos de RH.
+// Viven sólo en este navegador; no se consulta ni se guarda nada en Supabase.
+// Las funciones de abajo muestran qué operaciones necesitará la base cuando se conecte.
+
+import { useSyncExternalStore } from "react";
+import { DIA, diasEntre, fechaCorta, fechaDe, hora, instante, lunesDe, minDe, semanaDe, sumaDias } from "./tiempo";
+
+export type TipoMarca = "entrada" | "ini_descanso" | "fin_descanso" | "salida";
+export type Marca = {
+  id: number; emp: string; fecha: string; tipo: TipoMarca; min: number;
+  estado: "ok" | "por_revisar" | "rechazada" | "reemplazada";
+  sinEnviar?: boolean; corregida?: boolean; nota?: string;
+};
+export type Turno = { ini: number; fin: number; lugar: string } | null;
+export type Semana = { dias: Turno[] | null; borrador?: Turno[]; actualizado?: number };
+export type Peticion = {
+  id: number; emp: string; tipo: "correccion" | "zona" | "justificante"; fecha: string; creada: number; motivo: string;
+  marca?: TipoMarca; min?: number; marcaId?: number; archivo?: string; imagen?: string;
+  estado: "pendiente" | "aprobada" | "rechazada"; respuesta?: string; resuelta?: number;
+};
+export type Aviso = { id: number; titulo: string; texto: string; importante: boolean; creado: number; leidos: string[]; retirado?: boolean };
+export type Destino = "hoy" | "horario" | "avisos" | `dia:${string}`;
+export type Notificacion = { id: number; emp: string; t: number; texto: string; ir: Destino; vista?: boolean; recordatorio?: boolean };
+export type Estado = {
+  sig: number; ahora: number; ubicacion: "en_zona" | "fuera" | "sin_gps"; internet: boolean;
+  marcas: Marca[]; horarios: Record<string, Record<string, Semana>>; peticiones: Peticion[]; avisos: Aviso[]; notificaciones: Notificacion[];
+  pausa: Record<string, number>; // hasta cuándo no recordar la salida ("sigo trabajando")
+};
+
+export const EMPLEADOS = [
+  ["D001", "Ana Ruiz", "Auxiliar de limpieza"], ["D002", "Beto Lara", "Auxiliar de limpieza"], ["D003", "Carla Soto", "Supervisora"], ["D004", "Diego Mora", "Guardia"],
+  ["D005", "Elena Paz", "Auxiliar de limpieza"], ["D006", "Fer Ríos", "Guardia"], ["D007", "Gabi Luna", "Jardinera"], ["D008", "Hugo Vera", "Técnico"],
+].map(([id, nombre, puesto]) => ({ id, nombre, puesto }));
+export const YO = "D005"; // la trabajadora del ejemplo
+export const LUGARES = ["Plaza Demo", "Torre Demo"];
+export const nombreDe = (emp: string) => EMPLEADOS.find((e) => e.id === emp)?.nombre ?? emp;
+
+export const INICIO_REGISTROS = "2027-01-04";
+export const DIAS_CORRECCION = 15;
+export const TOPE_SEMANAL = 46 * 60; // máximo ordinario por semana en 2027
+const RECORDAR_DESPUES = 30; // primer recordatorio: 30 min después de terminar el turno
+const RECORDAR_CADA = 120; // y luego cada 2 horas
+
+export const TEXTO_MARCA: Record<TipoMarca, string> = { entrada: "Entrada", ini_descanso: "Inicio de descanso", fin_descanso: "Fin de descanso", salida: "Salida" };
+
+/* ---------- Datos iniciales ---------- */
+
+function inicial(): Estado {
+  const HOY = "2027-01-14";
+  const e: Estado = { sig: 1, ahora: instante(HOY, 7 * 60 + 55), ubicacion: "en_zona", internet: true, marcas: [], horarios: {}, peticiones: [], avisos: [], notificaciones: [], pausa: {} };
+  EMPLEADOS.forEach(({ id }, i) => {
+    const ini = [8, 8, 7, 7, 8, 14, 8, 9][i] * 60, lugar = LUGARES[i % 4 === 3 ? 1 : 0];
+    const normal: Turno[] = [0, 1, 2, 3, 4, 5, 6].map((d) => (d === 6 ? null : { ini, fin: ini + (d === 5 ? 6 : 9) * 60, lugar }));
+    e.horarios[id] = Object.fromEntries(["2026-12-21", "2026-12-28", "2027-01-04", "2027-01-11", "2027-01-18"].map((l) => [l, { dias: normal, actualizado: instante(sumaDias(l, -3), 1020) }]));
+  });
+  const jornada = (fecha: string, ...mins: number[]) => (["entrada", "ini_descanso", "fin_descanso", "salida"] as const).forEach((tipo, i) => {
+    if (mins[i]) e.marcas.push({ id: e.sig++, emp: YO, fecha, tipo, min: mins[i], estado: "ok" });
+  });
+  jornada("2027-01-04", 483, 780, 840, 1023);
+  jornada("2027-01-05", 480, 780, 840, 1020);
+  jornada("2027-01-06", 482, 780, 840, 1082);
+  jornada("2027-01-07", 485, 780, 840, 1025);
+  jornada("2027-01-09", 484, 0, 0, 844); // el viernes 8 faltó
+  jornada("2027-01-11", 485, 780, 840, 1025);
+  jornada("2027-01-12", 482, 780, 840, 1142);
+  jornada("2027-01-13", 490, 780, 840); // sin salida
+  e.marcas.push({ id: 90, emp: "D002", fecha: "2027-01-13", tipo: "entrada", min: 481, estado: "por_revisar", nota: "A 300 m de Plaza Demo" });
+  e.peticiones = [
+    { id: 91, emp: "D002", tipo: "zona", fecha: "2027-01-13", creada: instante("2027-01-13", 481), motivo: "Entré por el estacionamiento", marca: "entrada", min: 481, marcaId: 90, estado: "pendiente" },
+    { id: 92, emp: "D007", tipo: "correccion", fecha: "2027-01-12", creada: instante("2027-01-12", 1100), motivo: "Se apagó mi celular", marca: "salida", min: 1020, estado: "pendiente" },
+    { id: 93, emp: YO, tipo: "correccion", fecha: "2027-01-06", creada: instante("2027-01-07", 490), motivo: "Me quedé a cubrir a una compañera", marca: "salida", min: 1082, estado: "aprobada", respuesta: "Confirmado con tu supervisora.", resuelta: instante("2027-01-07", 660) },
+  ];
+  e.avisos = [
+    { id: 94, titulo: "Junta de seguridad el viernes", texto: "Nos vemos el viernes 15 a las 8:30 a.m. en la entrada principal. Dura 20 minutos y cuenta como tiempo trabajado.", importante: true, creado: instante("2027-01-13", 960), leidos: ["D001", "D003", "D004"] },
+    { id: 95, titulo: "Llegaron los uniformes nuevos", texto: "Pregunta a tu supervisora cuándo recoger el tuyo.", importante: false, creado: instante("2027-01-11", 600), leidos: ["D001", "D002", "D003", "D004", YO, "D006"] },
+  ];
+  e.sig = 100;
+  return e;
+}
+
+/* ---------- Almacén ---------- */
+
+const CLAVE = "xayac-prototipo-1";
+const SEMILLA = inicial();
+let actual = SEMILLA;
+let leido = false;
+const oyentes = new Set<() => void>();
+
+function leer() {
+  if (!leido) {
+    leido = true;
+    try {
+      const guardado = localStorage.getItem(CLAVE);
+      if (guardado) actual = JSON.parse(guardado) as Estado;
+    } catch { /* sin almacenamiento: se queda en memoria */ }
+  }
+  return actual;
+}
+
+function cambiar(fn: (e: Estado) => void) {
+  const e = structuredClone(leer());
+  fn(e);
+  actual = e;
+  try { localStorage.setItem(CLAVE, JSON.stringify(e)); } catch { /* ídem */ }
+  oyentes.forEach((f) => f());
+}
+
+export function useTienda() {
+  return useSyncExternalStore((f) => { oyentes.add(f); return () => { oyentes.delete(f); }; }, leer, () => SEMILLA);
+}
+
+const notificar = (e: Estado, emp: string, texto: string, ir: Destino, t = e.ahora, recordatorio = false) =>
+  e.notificaciones.push({ id: e.sig++, emp, t, texto, ir, recordatorio });
+
+/* ---------- Consultas ---------- */
+
+export type Jornada = { entrada?: Marca; salida?: Marca; descansos: { ini: number; fin?: number }[]; marcas: Marca[] };
+
+export function jornadaDe(e: Estado, emp: string, fecha: string): Jornada {
+  const marcas = e.marcas.filter((m) => m.emp === emp && m.fecha === fecha).sort((a, b) => a.min - b.min || a.id - b.id);
+  const validas = marcas.filter((m) => m.estado === "ok" || m.estado === "por_revisar");
+  const descansos: Jornada["descansos"] = [];
+  for (const m of validas) {
+    if (m.tipo === "ini_descanso") descansos.push({ ini: m.min });
+    const abierto = descansos.at(-1);
+    if (m.tipo === "fin_descanso" && abierto && abierto.fin === undefined) abierto.fin = m.min;
+  }
+  return { entrada: validas.find((m) => m.tipo === "entrada"), salida: validas.findLast((m) => m.tipo === "salida"), descansos, marcas };
+}
+
+export const turnoDe = (e: Estado, emp: string, fecha: string): Turno => {
+  const lunes = lunesDe(fecha);
+  return e.horarios[emp]?.[lunes]?.dias?.[diasEntre(lunes, fecha)] ?? null;
+};
+
+/** Minutos de trabajo de un turno; a los de más de 6 h se les descuenta 1 h de comida. */
+export const minutosTurno = (t: Turno) => (t ? t.fin - t.ini - (t.fin - t.ini > 360 ? 60 : 0) : 0);
+
+export type EstadoDia = "completo" | "en_turno" | "sin_salida" | "falta" | "justificada" | "sin_registro" | "descanso";
+
+export function resumenDia(e: Estado, emp: string, fecha: string) {
+  const hoy = fechaDe(e.ahora), j = jornadaDe(e, emp, fecha), turno = turnoDe(e, emp, fecha);
+  let estado: EstadoDia = turno ? "sin_registro" : "descanso", trabajado = 0;
+  if (j.entrada) {
+    estado = j.salida ? "completo" : fecha === hoy ? "en_turno" : "sin_salida";
+    const fin = j.salida?.min ?? (fecha === hoy ? minDe(e.ahora) : null);
+    if (fin !== null) trabajado = Math.max(0, fin - j.entrada.min - j.descansos.reduce((t, d) => t + (d.fin ?? fin) - d.ini, 0));
+  } else if (turno && fecha < hoy && fecha >= INICIO_REGISTROS) {
+    estado = e.peticiones.some((p) => p.emp === emp && p.fecha === fecha && p.tipo === "justificante" && p.estado === "aprobada") ? "justificada" : "falta";
+  }
+  const ordinarias = Math.min(trabajado, minutosTurno(turno) || 480);
+  return { fecha, j, turno, estado, trabajado, ordinarias, extra: trabajado - ordinarias };
+}
+
+/** La última jornada que quedó sin salida y por la que aún no se pide corrección. */
+export function salidaPendiente(e: Estado, emp: string) {
+  const fecha = e.marcas.filter((m) => m.emp === emp && m.tipo === "entrada" && (m.estado === "ok" || m.estado === "por_revisar")).map((m) => m.fecha).sort().at(-1);
+  if (!fecha || jornadaDe(e, emp, fecha).salida) return null;
+  if (e.peticiones.some((p) => p.emp === emp && p.fecha === fecha && p.marca === "salida" && p.estado === "pendiente")) return null;
+  const turno = turnoDe(e, emp, fecha), entrada = jornadaDe(e, emp, fecha).entrada!;
+  const fin = turno?.fin ?? entrada.min + 540;
+  return { fecha, fin, vencida: e.ahora >= instante(fecha, fin + RECORDAR_DESPUES), enPausa: (e.pausa[emp] ?? 0) > e.ahora };
+}
+
+/* ---------- Acciones del trabajador ---------- */
+
+export function checar(emp: string, tipo: TipoMarca, motivo: string) {
+  cambiar((e) => {
+    const fecha = fechaDe(e.ahora), min = minDe(e.ahora), revisar = e.ubicacion !== "en_zona";
+    const lugar = turnoDe(e, emp, fecha)?.lugar ?? LUGARES[0];
+    const nota = e.ubicacion === "fuera" ? `A 300 m de ${lugar}` : e.ubicacion === "sin_gps" ? "Sin ubicación" : lugar;
+    const id = e.sig++;
+    e.marcas.push({ id, emp, fecha, tipo, min, estado: revisar ? "por_revisar" : "ok", nota, sinEnviar: !e.internet });
+    if (revisar) e.peticiones.push({ id: e.sig++, emp, tipo: "zona", fecha, creada: e.ahora, motivo, marca: tipo, min, marcaId: id, estado: "pendiente" });
+    delete e.pausa[emp];
+  });
+}
+
+export const sigoTrabajando = (emp: string) => cambiar((e) => { e.pausa[emp] = e.ahora + RECORDAR_CADA; });
+
+export function pedir(p: Pick<Peticion, "emp" | "tipo" | "fecha" | "motivo" | "marca" | "min" | "archivo" | "imagen">) {
+  cambiar((e) => { e.peticiones.push({ ...p, id: e.sig++, creada: e.ahora, estado: "pendiente" }); });
+}
+
+export const leerAviso = (emp: string, id: number) => cambiar((e) => { const a = e.avisos.find((x) => x.id === id); if (a && !a.leidos.includes(emp)) a.leidos.push(emp); });
+export const verNotificaciones = (emp: string) => cambiar((e) => { e.notificaciones.forEach((n) => { if (n.emp === emp) n.vista = true; }); });
+
+/* ---------- Acciones de RH ---------- */
+
+export function resolver(id: number, aprobar: boolean, respuesta: string) {
+  cambiar((e) => {
+    const p = e.peticiones.find((x) => x.id === id);
+    if (!p || p.estado !== "pendiente") return;
+    Object.assign(p, { estado: aprobar ? "aprobada" : "rechazada", respuesta, resuelta: e.ahora });
+    const marca = e.marcas.find((m) => m.id === p.marcaId);
+    if (p.tipo === "zona" && marca) marca.estado = aprobar ? "ok" : "rechazada";
+    if (p.tipo === "correccion" && aprobar && p.marca && p.min !== undefined) {
+      // La original no se borra: queda marcada como reemplazada.
+      const anterior = e.marcas.filter((m) => m.emp === p.emp && m.fecha === p.fecha && m.tipo === p.marca && (m.estado === "ok" || m.estado === "por_revisar")).at(-1);
+      if (anterior) {
+        anterior.estado = "reemplazada";
+        e.peticiones.forEach((x) => { if (x.marcaId === anterior.id && x.estado === "pendiente") Object.assign(x, { estado: "aprobada", respuesta: "Se corrigió con otra petición.", resuelta: e.ahora }); });
+      }
+      e.marcas.push({ id: e.sig++, emp: p.emp, fecha: p.fecha, tipo: p.marca, min: p.min, estado: "ok", corregida: true });
+    }
+    const que = { correccion: "Tu corrección", zona: "Tu checada fuera de zona", justificante: "Tu justificante" }[p.tipo];
+    notificar(e, p.emp, `${que} del ${fechaCorta(p.fecha)} fue ${p.tipo === "justificante" ? (aprobar ? "aceptado" : "rechazado") : aprobar ? "aprobada" : "rechazada"}.`, `dia:${p.fecha}`);
+  });
+}
+
+export const guardarBorrador = (emp: string, lunes: string, dias: Turno[]) => cambiar((e) => {
+  const s = (e.horarios[emp][lunes] ??= { dias: null });
+  if (JSON.stringify(s.dias) === JSON.stringify(dias)) delete s.borrador; else s.borrador = dias;
+});
+
+/** Copia la semana anterior a quien todavía no tiene horario en ésta. */
+export const copiarAnterior = (lunes: string) => cambiar((e) => {
+  for (const { id } of EMPLEADOS) {
+    const previa = e.horarios[id][sumaDias(lunes, -7)], s = (e.horarios[id][lunes] ??= { dias: null });
+    if (!s.dias && !s.borrador && previa) s.borrador = previa.borrador ?? previa.dias ?? undefined;
+  }
+});
+
+export const publicarSemana = (lunes: string) => cambiar((e) => {
+  for (const { id } of EMPLEADOS) {
+    const s = e.horarios[id][lunes];
+    if (!s?.borrador) continue;
+    const nuevo = !s.dias;
+    s.dias = s.borrador;
+    delete s.borrador;
+    s.actualizado = e.ahora;
+    notificar(e, id, `${nuevo ? "Ya está tu horario" : "Cambió tu horario"} de la semana del ${fechaCorta(lunes)}.`, "horario");
+  }
+});
+
+export const publicarAviso = (titulo: string, texto: string, importante: boolean) => cambiar((e) => {
+  e.avisos.push({ id: e.sig++, titulo, texto, importante, creado: e.ahora, leidos: [] });
+  if (importante) EMPLEADOS.forEach(({ id }) => notificar(e, id, `Aviso importante: ${titulo}`, "hoy"));
+});
+export const retirarAviso = (id: number) => cambiar((e) => { const a = e.avisos.find((x) => x.id === id); if (a) a.retirado = true; });
+
+/* ---------- Controles de la prueba ---------- */
+
+export function avanzar(min: number) {
+  cambiar((e) => {
+    const antes = e.ahora;
+    e.ahora += min;
+    for (const { id } of EMPLEADOS) {
+      const p = salidaPendiente(e, id);
+      if (!p) continue;
+      // Si respondió "Sigo trabajando", las 2 horas cuentan desde esa respuesta.
+      for (let t = e.pausa[id] ?? instante(p.fecha, p.fin + RECORDAR_DESPUES); t <= e.ahora; t += RECORDAR_CADA) {
+        if (t > antes) notificar(e, id, `¿Olvidaste checar tu salida? Tu turno terminó a las ${hora(p.fin)}`, "hoy", t, true);
+      }
+    }
+  });
+}
+export const irAManana = () => avanzar(DIA - minDe(leer().ahora) + 7 * 60 + 55);
+export const ponerUbicacion = (u: Estado["ubicacion"]) => cambiar((e) => { e.ubicacion = u; });
+export const ponerInternet = (si: boolean) => cambiar((e) => { e.internet = si; if (si) e.marcas.forEach((m) => { delete m.sinEnviar; }); });
+export const reiniciar = () => cambiar((e) => { Object.assign(e, inicial()); });
+
+export { semanaDe };
