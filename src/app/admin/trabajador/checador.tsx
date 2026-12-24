@@ -73,7 +73,6 @@ export function Checador({ e, ajustar, setAjustar }: { e: Estado; ajustar: boole
           <div>
             <h2 className="flex items-center gap-2 font-semibold text-emerald-300"><CircleCheck size={20} aria-hidden /> Terminaste por hoy</h2>
             <p className="mt-2 text-4xl font-semibold tracking-tight">{duracion(r.trabajado)}</p>
-            {r.extra > 0 && <p className="text-sm text-sky-300">Incluye {duracion(r.extra)} extra</p>}
           </div>
           {datos}
           {pedida && salida && (

@@ -102,7 +102,7 @@ export function revisar(e: Estado, area: string | null, lunes: string) {
     if (total > TOPE_SEMANAL) avisa(`${duracion(total)} en la semana, pasa de ${duracion(TOPE_SEMANAL)}`);
     if (dias.every(Boolean)) avisa("no tiene día de descanso");
     dias.forEach((d, i) => {
-      if (minutosTurno(d) >= 720) avisa(`${duracion(minutosTurno(d))} el ${diaCorto(fechas[i]).toLowerCase()}, parte sería tiempo extra`);
+      if (minutosTurno(d) >= 720) avisa(`${duracion(minutosTurno(d))} el ${diaCorto(fechas[i]).toLowerCase()}`);
       const antes = i ? dias[i - 1] : turnoDe(e, x.id, sumaDias(lunes, -1));
       if (d && antes && d.ini + 1440 - antes.fin < DESCANSO_MINIMO) avisa(`sale a las ${hora(antes.fin)} y entra el ${diaCorto(fechas[i]).toLowerCase()} a las ${hora(d.ini)}`);
     });

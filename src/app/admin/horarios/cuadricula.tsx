@@ -8,10 +8,15 @@ import { DIA, deCampo, diaCorto, duracion, fechaDe, hora, numDia, semanaDe } fro
 
 export const BOTON = "min-h-11 cursor-pointer rounded-lg border border-white/15 px-4 text-sm hover:bg-white/5 disabled:cursor-default disabled:opacity-40";
 export const VERDE = "min-h-11 cursor-pointer rounded-lg bg-emerald-400 px-4 text-sm font-semibold text-neutral-950 hover:bg-emerald-300 disabled:cursor-default disabled:opacity-40";
+const ELEGIDO = "outline-2 outline-offset-2 outline-emerald-400";
 const CAMPO = "min-h-11 rounded-lg border border-white/15 bg-[#111] px-3 text-base text-neutral-100";
-const COLORES = ["bg-amber-300 text-amber-950", "bg-lime-300 text-lime-950", "bg-emerald-400 text-emerald-950", "bg-sky-300 text-sky-950", "bg-indigo-300 text-indigo-950", "bg-pink-300 text-pink-950", "bg-orange-400 text-orange-950", "bg-teal-200 text-teal-950"];
-/** Los que no están en la lista de turnos guardados salen en gris. */
-const colorDe = (e: Estado, t: { ini: number; fin: number }) => { const i = e.turnos.findIndex((x) => x.ini === t.ini && x.fin === t.fin); return i < 0 ? "bg-neutral-400 text-neutral-950" : COLORES[i % COLORES.length]; };
+/** Tres tonos según la hora de entrada; el número dice cuál turno es. */
+const MOMENTOS = [
+  { nombre: "Mañana", tono: "bg-[#4a4336] text-[#f3e8cf]" },
+  { nombre: "Tarde", tono: "bg-[#2d4251] text-[#d8e9f5]" },
+  { nombre: "Noche", tono: "bg-[#3b3553] text-[#e2dcf7]" },
+];
+const tonoDe = (t: { ini: number }) => MOMENTOS[t.ini >= 300 && t.ini < 720 ? 0 : t.ini >= 720 && t.ini < 1140 ? 1 : 2].tono;
 
 /**
  * La semana de un área (o de toda la empresa, con `area` en null). Se elige un turno y se pinta:
@@ -79,7 +84,7 @@ export function Cuadricula({ e, area, lunes, quien, compacto: celular }: { e: Es
               className={`flex min-h-11 min-w-0 flex-col items-stretch justify-center gap-0.5 rounded-md p-0.5 select-none ${fechas[i] === hoy ? "bg-emerald-400/10" : "bg-white/[0.03]"} ${cerrado ? "opacity-60" : "cursor-pointer hover:bg-white/10"}`}>
               {tramos.map((b) => {
                 const otra = (b.area ?? x.area) !== (area ?? b.area ?? x.area);
-                return <span key={b.ini} className={`rounded px-0.5 text-center leading-5 font-semibold whitespace-nowrap ${compacto ? "text-[11px] tracking-tight" : "text-sm"} ${otra ? "border border-dashed border-white/40 text-neutral-300" : colorDe(e, b)}`}>{corto(b)}</span>;
+                return <span key={b.ini} className={`rounded px-0.5 text-center leading-5 font-semibold whitespace-nowrap ${compacto ? "text-[11px] tracking-tight" : "text-sm"} ${otra ? "border border-dashed border-white/40 text-neutral-300" : tonoDe(b)}`}>{corto(b)}</span>;
               })}
             </button>
           );
@@ -95,14 +100,15 @@ export function Cuadricula({ e, area, lunes, quien, compacto: celular }: { e: Es
       {!pasada && (
         <div className={`sticky z-10 flex flex-col gap-1.5 rounded-2xl border border-white/10 bg-[#111] p-3 ${celular ? "top-0" : "top-16 md:top-0"}`}>
           <div className={`flex gap-2 ${compacto ? "-mx-3 -my-1 overflow-x-auto px-4 py-1.5 [scrollbar-width:none]" : "flex-wrap"}`}>
-            {e.turnos.map((t) => <button key={t.id} type="button" aria-pressed={pincel === t.id} aria-label={`Turno de ${hora(t.ini)} a ${hora(t.fin)}`} onClick={() => setPincel(t.id)} className={`min-h-11 shrink-0 cursor-pointer rounded-lg px-4 text-sm font-semibold ${colorDe(e, t)} ${pincel === t.id ? "outline-3 outline-offset-2 outline-white" : "opacity-70"}`}>{corto(t)}</button>)}
-            <button type="button" aria-pressed={pincel === "borrar"} onClick={() => setPincel("borrar")} className={`flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-lg border border-white/25 px-3 text-sm ${pincel === "borrar" ? "outline-3 outline-offset-2 outline-white" : ""}`}><Eraser size={16} aria-hidden /> Descanso</button>
+            {e.turnos.map((t) => <button key={t.id} type="button" aria-pressed={pincel === t.id} aria-label={`Turno de ${hora(t.ini)} a ${hora(t.fin)}`} onClick={() => setPincel(t.id)} className={`min-h-11 shrink-0 cursor-pointer rounded-lg px-4 text-sm font-semibold ${tonoDe(t)} ${pincel === t.id ? ELEGIDO : ""}`}>{corto(t)}</button>)}
+            <button type="button" aria-pressed={pincel === "borrar"} onClick={() => setPincel("borrar")} className={`flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-lg border border-white/15 px-3 text-sm ${pincel === "borrar" ? ELEGIDO : ""}`}><Eraser size={16} aria-hidden /> Descanso</button>
             <button type="button" onClick={() => setPanel(panel === "turno" ? "" : "turno")} aria-label="Crear otro turno" className="flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-dashed border-white/30"><Plus size={18} aria-hidden /></button>
           </div>
           {panel === "turno" && <NuevoTurno alCrear={(id) => { setPincel(id); setPanel(""); }} />}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm"><input type="checkbox" checked={doble} onChange={() => setDoble(!doble)} className="size-5 accent-emerald-400" /> Agregar como doble</label>
             <button type="button" disabled={!fotos.length} onClick={() => { restaurar(lunes, fotos.at(-1)!); setFotos(fotos.slice(0, -1)); setAviso(""); }} className="flex min-h-11 cursor-pointer items-center gap-2 text-sm disabled:cursor-default disabled:opacity-40"><Undo2 size={16} aria-hidden /> Deshacer</button>
+            {!compacto && !elegidos.length && <span aria-hidden className="ml-auto flex gap-4 text-xs text-neutral-400">{MOMENTOS.map((m) => <span key={m.nombre} className="flex items-center gap-1.5"><span className={`size-3 rounded-sm ${m.tono}`} />{m.nombre}</span>)}</span>}
             {elegidos.length > 0 && (
               <span className="flex flex-wrap items-center gap-2 text-sm">
                 <span className="text-emerald-300">{elegidos.length} {elegidos.length === 1 ? "elegida" : "elegidas"}:</span>
@@ -143,8 +149,8 @@ export function Cuadricula({ e, area, lunes, quien, compacto: celular }: { e: Es
       {panel === "prestamo" && area && <Prestar e={e} area={area} lunes={lunes} listo={() => setPanel("")} />}
 
       {notas.length > 0 && (
-        <details className="rounded-2xl border border-amber-300/40 bg-amber-300/[0.07] p-4 text-sm" open={!compacto && notas.length < 6}>
-          <summary className="cursor-pointer font-semibold text-amber-300">{notas.length} {notas.length === 1 ? "cosa" : "cosas"} por revisar</summary>
+        <details className="rounded-2xl border border-white/10 bg-white/[0.02] p-4 text-sm" open={!compacto && notas.length < 6}>
+          <summary className="cursor-pointer font-semibold">{notas.length} {notas.length === 1 ? "cosa" : "cosas"} por revisar</summary>
           <ul className="mt-2 flex flex-col gap-1">{notas.map((n, i) => <li key={i}><strong className="font-semibold">{n.nombre}</strong> {n.texto}</li>)}</ul>
         </details>
       )}
@@ -173,7 +179,7 @@ function Cobertura({ e, area, lunes, compacto, editando, editar, pasada, cols }:
           <p className={compacto ? "text-xs font-medium" : "px-2 text-sm font-medium"}>{compacto ? corto(t) : `${hora(t.ini)} a ${hora(t.fin)}`}</p>
           {dias.map((d, i) => editando
             ? <input key={i} type="number" inputMode="numeric" min={0} max={99} value={d.pide} aria-label={`Gente necesaria ${diaCorto(fechas[i])}, ${corto(t)}`} onChange={(ev) => pedirGente(area, t.id, i, Number(ev.target.value) || 0)} className="min-h-11 w-full min-w-0 rounded-md border border-white/20 bg-[#111] text-center text-base [appearance:textfield]" />
-            : <p key={i} title={d.pide ? `Hay ${d.hay} de ${d.pide}` : `Hay ${d.hay}`} className={`rounded-md py-1.5 text-center text-sm tabular-nums ${d.pide > d.hay ? "bg-red-400/20 font-semibold text-red-300" : d.pide ? "text-emerald-300" : "text-neutral-400"}`}>{d.hay || d.pide ? d.hay : ""}{d.pide > 0 && <span className="opacity-70">/{d.pide}</span>}</p>)}
+            : <p key={i} title={d.pide ? `Hay ${d.hay} de ${d.pide}` : `Hay ${d.hay}`} className={`rounded-md py-1.5 text-center text-sm tabular-nums ${d.pide > d.hay ? "bg-red-400/15 font-semibold text-red-300" : d.pide ? "text-neutral-200" : "text-neutral-500"}`}>{d.hay || d.pide ? d.hay : ""}{d.pide > 0 && <span className="opacity-70">/{d.pide}</span>}</p>)}
         </div>
       ))}
       {filas.length === 0 && <p className="px-2 pb-3 text-sm text-neutral-400">Aquí verás cuánta gente hay en cada turno.</p>}

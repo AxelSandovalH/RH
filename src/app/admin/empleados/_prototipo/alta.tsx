@@ -89,7 +89,7 @@ export function Alta({ e, salir }: { e: Estado; salir: (emp?: string) => void })
                   {(["ini", "fin"] as const).map((k) => <label key={k} className="flex flex-col gap-1 text-sm text-neutral-300">{k === "ini" ? "Entrada" : "Salida"}<input type="time" value={horas[k]} onChange={(ev) => setHoras({ ...horas, [k]: ev.target.value })} className={CAMPO} /></label>)}
                 </div>
                 {malo ? <p role="alert" className="text-sm text-red-400">Elige al menos un día y horas distintas de entrada y salida.</p>
-                  : <p className={`text-sm ${total > TOPE_SEMANAL ? "text-amber-300" : "text-neutral-400"}`}>{duracion(total)} por semana{turno.fin > DIA && ", turno nocturno"}.{total > TOPE_SEMANAL && ` Pasa del máximo ordinario de ${duracion(TOPE_SEMANAL)}.`} Se publica para esta semana y la próxima; los cambios se hacen en Horarios.</p>}
+                  : <p className={`text-sm ${total > TOPE_SEMANAL ? "text-amber-300" : "text-neutral-400"}`}>{duracion(total)} por semana{turno.fin > DIA && ", turno nocturno"}.{total > TOPE_SEMANAL && ` Pasa del máximo de ${duracion(TOPE_SEMANAL)}.`} Se publica para esta semana y la próxima; los cambios se hacen en Horarios.</p>}
               </>
             )}
             <button type="button" disabled={conHorario && malo} onClick={() => setPaso(2)} className={`${VERDE} self-start disabled:opacity-40`}>{conHorario ? "Continuar" : "Continuar sin horario"}</button>

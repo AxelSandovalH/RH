@@ -8,7 +8,7 @@ import { crearArea, equipoDe, estadoArea, huecos, ponerVistoBueno, regresarArea,
 import { fechaDe, lunesDe, rangoSemana, sumaDias } from "@/lib/prototipo/tiempo";
 import { BOTON, Cuadricula, VERDE } from "./cuadricula";
 
-const ESTADO = { publicado: ["Publicado", "verde"], cambios: ["Cambios sin publicar", "ambar"], revision: ["Por aprobar", "ambar"], vacio: ["Sin hacer", "rojo"] };
+const ESTADO = { publicado: ["Publicado", "verde"], cambios: ["Cambios sin publicar", "ambar"], revision: ["Por aprobar", "ambar"], vacio: ["Sin hacer", "gris"] };
 
 export function CambiarSemana({ e, lunes, cambiar }: { e: Estado; lunes: string; cambiar: (l: string) => void }) {
   const actual = lunesDe(fechaDe(e.ahora));
@@ -57,7 +57,7 @@ export function Horarios() {
                   <button type="button" onClick={() => setVer(a.id)} className="flex h-full w-full cursor-pointer flex-col gap-1 rounded-2xl border border-white/10 bg-white/[0.03] p-5 text-left hover:border-emerald-400/50">
                     <span className="flex items-start justify-between gap-3"><span className="text-lg font-semibold">{a.nombre}</span>{gente > 0 && <Etiqueta color={estado[1]}>{estado[0]}</Etiqueta>}</span>
                     <span className="text-sm text-neutral-400">{gente} {gente === 1 ? "persona" : "personas"}. {encargadosDe(e, a.id)}</span>
-                    <span className="mt-auto pt-3 text-sm">{faltan > 0 && <span className="block text-red-300">Faltan {faltan} lugares por cubrir</span>}{notas > 0 && <span className="block text-amber-300">{notas} {notas === 1 ? "cosa" : "cosas"} por revisar</span>}{!faltan && !notas && gente > 0 && <span className="text-emerald-300">Sin pendientes</span>}</span>
+                    <span className="mt-auto pt-3 text-sm">{faltan > 0 && <span className="block text-neutral-200">Faltan {faltan} lugares por cubrir</span>}{notas > 0 && <span className="block text-neutral-400">{notas} {notas === 1 ? "cosa" : "cosas"} por revisar</span>}{!faltan && !notas && gente > 0 && <span className="text-neutral-400">Sin pendientes</span>}</span>
                   </button>
                 </li>
               );

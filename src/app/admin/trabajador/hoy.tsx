@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { CalendarDays, ChevronRight, CircleAlert, FileUp, Megaphone } from "lucide-react";
 import { Tarjeta } from "@/components/ui";
-import { avisosDe, textoTurno, docsPorEntregar, TOPE_SEMANAL, esNocturno, jornadaActual, leerAviso, pedir, resumenDia, salidaPendiente, sigoTrabajando, turnoDe, type Estado } from "@/lib/prototipo/tienda";
+import { avisosDe, textoTurno, docsPorEntregar, minutosTurno, esNocturno, jornadaActual, leerAviso, pedir, resumenDia, salidaPendiente, sigoTrabajando, turnoDe, type Estado } from "@/lib/prototipo/tienda";
 import { duracion, fechaDe, fechaLarga, hora, lunesDe, rangoSemana, semanaDe, sumaDias } from "@/lib/prototipo/tiempo";
 import { Checador } from "./checador";
 import { H1, type Ir } from "./piezas";
@@ -12,7 +12,7 @@ export function Hoy({ e, ir }: { e: Estado; ir: Ir }) {
   const hoy = fechaDe(e.ahora), lunes = lunesDe(hoy);
   const [ajustar, setAjustar] = useState(false); // hoja "¿A qué hora saliste?"
   const dias = semanaDe(lunes).filter((f) => f <= hoy).map((f) => resumenDia(e, e.yo, f));
-  const ordinarias = dias.reduce((t, d) => t + d.ordinarias, 0), extra = dias.reduce((t, d) => t + d.extra, 0);
+  const trabajado = dias.reduce((t, d) => t + d.trabajado, 0), programado = semanaDe(lunes).reduce((t, f) => t + minutosTurno(turnoDe(e, e.yo, f)), 0);
   const avisos = avisosDe(e, e.yo).filter((a) => !a.leidos.includes(e.yo)).sort((a, b) => Number(b.importante) - Number(a.importante) || b.creado - a.creado);
   const aviso = avisos[0];
   const faltan = docsPorEntregar(e, e.yo).length;
@@ -63,22 +63,16 @@ export function Hoy({ e, ir }: { e: Estado; ir: Ir }) {
 
       <Tarjeta>
         <div className="mb-3 flex items-baseline justify-between"><h2 className="font-semibold">Esta semana</h2><p className="text-sm text-neutral-400">{rangoSemana(lunes)}</p></div>
-        <Horas ordinarias={ordinarias} extra={extra} />
-        <div aria-hidden className="my-4 h-2.5 overflow-hidden rounded-full bg-white/10"><div className="h-full bg-emerald-400" style={{ width: `${Math.min(100, (ordinarias / TOPE_SEMANAL) * 100)}%` }} /></div>
-        <p className="text-sm text-neutral-400">El máximo ordinario en 2027 es de {duracion(TOPE_SEMANAL)} por semana.</p>
+        <Horas total={trabajado} />
+        <div aria-hidden className="my-4 h-2.5 overflow-hidden rounded-full bg-white/10"><div className="h-full bg-emerald-400" style={{ width: `${Math.min(100, (trabajado / (programado || 1)) * 100)}%` }} /></div>
+        <p className="text-sm text-neutral-400">{programado ? `Tu horario de esta semana es de ${duracion(programado)}.` : "No tienes turnos esta semana."}</p>
       </Tarjeta>
     </>
   );
 }
 
-export function Horas({ ordinarias, extra }: { ordinarias: number; extra: number }) {
-  return (
-    <dl className="grid grid-cols-2 gap-3">
-      {[["Horas ordinarias", ordinarias, ""], ["Horas extra", extra, "text-sky-300"]].map(([que, min, color]) => (
-        <div key={que} className="flex flex-col-reverse"><dt className="text-sm text-neutral-400">{que}</dt><dd className={`text-2xl font-semibold tracking-tight ${color}`}>{duracion(min as number)}</dd></div>
-      ))}
-    </dl>
-  );
+export function Horas({ total }: { total: number }) {
+  return <dl className="flex flex-col-reverse"><dt className="text-sm text-neutral-400">Horas trabajadas</dt><dd className="text-2xl font-semibold tracking-tight">{duracion(total)}</dd></dl>;
 }
 
 /** Pregunta al abrir la app si quedó una jornada sin salida. */

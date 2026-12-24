@@ -128,7 +128,7 @@ function HistorialSemanal({ e, emp }: { e: Estado; emp: string }) {
   const [lunes, setLunes] = useState(actual);
   const [aviso, setAviso] = useState("");
   const domingo = sumaDias(lunes, 6), dias = semanaDe(lunes).map((f) => resumenDia(e, emp, f));
-  const suma = (k: "ordinarias" | "extra") => duracion(dias.reduce((t, d) => t + d[k], 0)), faltas = dias.filter((d) => d.estado === "falta").length;
+  const total = duracion(dias.reduce((t, d) => t + d.trabajado, 0)), faltas = dias.filter((d) => d.estado === "falta").length;
   const peticiones = e.peticiones.filter((p) => p.emp === emp && p.tipo !== "documento" && p.fecha >= lunes && p.fecha <= domingo);
   async function bajar(desde: string, hasta: string) {
     const ok = await descargar(pdfHistorial(e, emp, desde, hasta), `Historial ${x.nombre} ${desde} a ${hasta}.pdf`);
@@ -155,7 +155,7 @@ function HistorialSemanal({ e, emp }: { e: Estado; emp: string }) {
           <button type="button" disabled={inicio > hoy} onClick={() => void bajar(inicio, hoy)} className={`${BORDE} disabled:opacity-40`}>PDF de todo</button>
         </div>
       </div>
-      <dl className="mb-4 grid grid-cols-3 divide-x divide-white/10 rounded-2xl border border-white/10 bg-white/[0.03]">{[["Horas ordinarias", suma("ordinarias")], ["Horas extra", suma("extra")], ["Faltas sin justificar", faltas]].map(([q, v]) => <div key={q} className="flex flex-col-reverse justify-end p-4 md:px-6"><dt className="text-sm text-neutral-400">{q}</dt><dd className="text-xl font-semibold tracking-tight md:text-2xl">{v}</dd></div>)}</dl>
+      <dl className="mb-4 grid grid-cols-2 divide-x divide-white/10 rounded-2xl border border-white/10 bg-white/[0.03]">{[["Horas trabajadas", total], ["Faltas sin justificar", faltas]].map(([q, v]) => <div key={q} className="flex flex-col-reverse justify-end p-4 md:px-6"><dt className="text-sm text-neutral-400">{q}</dt><dd className="text-xl font-semibold tracking-tight md:text-2xl">{v}</dd></div>)}</dl>
 
       <div className="hidden overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] xl:block">
         <table className="w-full table-fixed text-sm">
@@ -169,7 +169,7 @@ function HistorialSemanal({ e, emp }: { e: Estado; emp: string }) {
                 <td className="px-4 tabular-nums">{d.j.entrada && hora(d.j.entrada.min)}</td>
                 <td className="px-4 text-neutral-400">{descanso}</td>
                 <td className="px-4 tabular-nums">{d.j.salida && hora(d.j.salida.min)}</td>
-                <td className="px-4 font-medium">{d.trabajado > 0 && duracion(d.trabajado)}{d.extra > 0 && <span className="block text-xs font-normal text-sky-300">{duracion(d.extra)} extra</span>}</td>
+                <td className="px-4 font-medium">{d.trabajado > 0 && duracion(d.trabajado)}</td>
                 <td className={`px-4 ${color}`}>{estado}{extra && <span className="block text-xs text-amber-300">{extra}</span>}</td>
               </tr>
             ))}

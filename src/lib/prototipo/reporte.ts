@@ -7,8 +7,8 @@ import { diaCorto, diasEntre, duracion, fechaCorta, fechaDe, hora, momento, suma
 export const EMPRESA = { nombre: "Empresa Demo, S.A. de C.V.", rfc: "[RFC de la empresa]" };
 
 const ESTADOS = { completo: "", en_turno: "En turno", sin_salida: "Falta salida", falta: "Falta", justificada: "Falta justificada", sin_registro: "Sin registro", descanso: "Descanso" };
-const COLUMNAS = ["Fecha", "Turno asignado", "Entrada", "Descanso", "Salida", "Ordinarias", "Extra", "Observaciones"];
-const X = [40, 122, 244, 306, 432, 494, 556, 604];
+const COLUMNAS = ["Fecha", "Turno asignado", "Entrada", "Descanso", "Salida", "Horas", "Observaciones"];
+const X = [40, 122, 244, 306, 432, 494, 556];
 
 function filas(e: Estado, emp: string, desde: string, hasta: string) {
   const dias = Array.from({ length: diasEntre(desde, hasta) + 1 }, (_, i) => resumenDia(e, emp, sumaDias(desde, i)));
@@ -17,14 +17,13 @@ function filas(e: Estado, emp: string, desde: string, hasta: string) {
     return {
       d, obs: [ESTADOS[d.estado], corregida && "Corregido por RH", revisar && "Por revisar en RH"].filter(Boolean).join(". "),
       celdas: [`${diaCorto(d.fecha)} ${fechaCorta(d.fecha)}`, textoTurno(d.turno), d.j.entrada ? hora(d.j.entrada.min) : "",
-        d.j.descansos.map((x) => `${hora(x.ini)} a ${x.fin ? hora(x.fin) : ""}`).join(", "), d.j.salida ? hora(d.j.salida.min) : "", d.ordinarias ? duracion(d.ordinarias) : "", d.extra ? duracion(d.extra) : ""],
+        d.j.descansos.map((x) => `${hora(x.ini)} a ${x.fin ? hora(x.fin) : ""}`).join(", "), d.j.salida ? hora(d.j.salida.min) : "", d.trabajado ? duracion(d.trabajado) : ""],
     };
   });
 }
 
 export function pdfHistorial(e: Estado, emp: string, desde: string, hasta: string) {
   const p = new Pdf(), yo = empleadoDe(e, emp), datos = filas(e, emp, desde, hasta);
-  const suma = (c: "ordinarias" | "extra") => datos.reduce((t, f) => t + f.d[c], 0);
   const gris: [number, number, number] = [0.38, 0.38, 0.38];
   let y = 0;
   const encabezado = () => {
@@ -47,14 +46,13 @@ export function pdfHistorial(e: Estado, emp: string, desde: string, hasta: strin
   for (const f of datos) {
     cabe(19, true);
     const apagado = f.d.estado === "descanso";
-    [...f.celdas, f.obs].forEach((c, i) => p.texto(X[i], y + 13, c, { t: 8.5, color: apagado ? gris : f.d.estado === "falta" && i === 7 ? [0.75, 0.1, 0.15] : undefined }));
+    [...f.celdas, f.obs].forEach((c, i) => p.texto(X[i], y + 13, c, { t: 8.5, color: apagado ? gris : f.d.estado === "falta" && i === 6 ? [0.75, 0.1, 0.15] : undefined }));
     y += 19;
     p.linea(34, y, ANCHO - 34);
   }
   cabe(40);
   p.texto(X[0], y + 18, "Total del periodo", { t: 10, negrita: true });
-  p.texto(X[5], y + 18, duracion(suma("ordinarias")), { t: 10, negrita: true });
-  p.texto(X[6], y + 18, duracion(suma("extra")), { t: 10, negrita: true });
+  p.texto(X[5], y + 18, duracion(datos.reduce((t, f) => t + f.d.trabajado, 0)), { t: 10, negrita: true });
   y += 40;
 
   const cambios = e.peticiones.filter((x) => x.emp === emp && x.tipo !== "documento" && x.fecha >= desde && x.fecha <= hasta).sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : a.creada - b.creada));
@@ -79,8 +77,8 @@ export function pdfHistorial(e: Estado, emp: string, desde: string, hasta: strin
 export function csvHistorial(e: Estado, emp: string, desde: string, hasta: string) {
   const yo = empleadoDe(e, emp);
   const celda = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
-  const lineas = filas(e, emp, desde, hasta).map((f) => [yo.nombre, yo.curp, EMPRESA.nombre, EMPRESA.rfc, f.d.fecha, ...f.celdas.slice(1, 5), f.d.ordinarias, f.d.extra, f.obs]);
-  const encabezados = ["Trabajador", "CURP", "Empresa", "RFC", "Fecha", "Turno asignado", "Entrada", "Descanso", "Salida", "Minutos ordinarios", "Minutos extra", "Observaciones"];
+  const lineas = filas(e, emp, desde, hasta).map((f) => [yo.nombre, yo.curp, EMPRESA.nombre, EMPRESA.rfc, f.d.fecha, ...f.celdas.slice(1, 5), f.d.trabajado, f.obs]);
+  const encabezados = ["Trabajador", "CURP", "Empresa", "RFC", "Fecha", "Turno asignado", "Entrada", "Descanso", "Salida", "Minutos trabajados", "Observaciones"];
   return new Blob(["\ufeff" + [encabezados, ...lineas].map((l) => l.map(celda).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
 }
 

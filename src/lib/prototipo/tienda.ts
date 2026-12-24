@@ -88,8 +88,7 @@ export const empleadoDe = (e: Estado, emp: string) => e.empleados.find((x) => x.
 
 export const INICIO_REGISTROS = "2027-01-04";
 export const DIAS_CORRECCION = 15;
-export const TOPE_SEMANAL = 46 * 60; // máximo ordinario por semana en 2027
-const JORNADA_DIARIA = 480; // lo que pase de 8 h en un día se cuenta como extra
+export const TOPE_SEMANAL = 46 * 60; // máximo por semana en 2027
 const RECORDAR_DESPUES = 30; // primer recordatorio: 30 min después de terminar el turno
 const RECORDAR_CADA = 120; // y luego cada 2 horas
 const SILENCIO = [22 * 60, 7 * 60]; // de 10 p.m. a 7 a.m. no se recuerda, salvo en turnos nocturnos
@@ -300,8 +299,7 @@ export function resumenDia(e: Estado, emp: string, fecha: string) {
   } else if (turno && fecha < (empleadoDe(e, emp)?.baja ?? fechaDe(e.ahora)) && !activa && fecha >= INICIO_REGISTROS && fecha >= (e.empleados.find((x) => x.id === emp)?.ingreso ?? "")) {
     estado = e.peticiones.some((p) => p.emp === emp && p.fecha === fecha && p.tipo === "justificante" && p.estado === "aprobada") ? "justificada" : "falta";
   }
-  const ordinarias = Math.min(trabajado, minutosTurno(turno) || JORNADA_DIARIA, JORNADA_DIARIA);
-  return { fecha, j, turno, estado, trabajado, ordinarias, extra: trabajado - ordinarias };
+  return { fecha, j, turno, estado, trabajado };
 }
 
 /** En un doble con hueco, el turno que todavía le falta empezar. */

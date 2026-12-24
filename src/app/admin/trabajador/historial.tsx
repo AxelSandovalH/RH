@@ -25,7 +25,7 @@ export function Historial({ e, ir }: { e: Estado; ir: Ir }) {
   const hoy = fechaDe(e.ahora), actual = lunesDe(hoy);
   const [lunes, setLunes] = useState(actual);
   const [periodo, setPeriodo] = useState<"semana" | "todo">("semana");
-  const [aviso, setAviso] = useState("Incluye horarios, descansos, horas extra y correcciones.");
+  const [aviso, setAviso] = useState("Incluye horarios, descansos, horas trabajadas y correcciones.");
   const dias = semanaDe(lunes).filter((f) => f <= hoy).map((f) => resumenDia(e, e.yo, f)).filter((d) => d.estado !== "descanso");
   async function bajar(tipo: "pdf" | "csv") {
     const desde = periodo === "todo" ? INICIO_REGISTROS : lunes, fin = sumaDias(lunes, 6), hasta = periodo === "todo" || fin > hoy ? hoy : fin;
@@ -37,7 +37,7 @@ export function Historial({ e, ir }: { e: Estado; ir: Ir }) {
     <>
       <h1 className={H1}>Mi historial</h1>
       <Semanas lunes={lunes} cambiar={setLunes} desde={INICIO_REGISTROS} hasta={actual} />
-      <Tarjeta><Horas ordinarias={dias.reduce((t, d) => t + d.ordinarias, 0)} extra={dias.reduce((t, d) => t + d.extra, 0)} /></Tarjeta>
+      <Tarjeta><Horas total={dias.reduce((t, d) => t + d.trabajado, 0)} /></Tarjeta>
       <ul className="divide-y divide-white/10">
         {dias.map((d) => {
           const revision = e.peticiones.some((p) => p.emp === e.yo && p.tipo !== "documento" && p.fecha === d.fecha && p.estado === "pendiente");
@@ -50,7 +50,7 @@ export function Historial({ e, ir }: { e: Estado; ir: Ir }) {
                   <span className="block font-medium tabular-nums">{d.j.entrada ? `${hora(d.j.entrada.min)} a ${d.j.salida ? hora(d.j.salida.min) : "…"}` : est.texto}</span>
                   <span className={`block text-sm ${revision ? "text-amber-300" : est.color}`}>{revision ? "En revisión" : d.estado === "falta" ? "Subir justificante" : est.texto}</span>
                 </span>
-                {d.trabajado > 0 && <span className="shrink-0 text-right"><span className="block font-semibold">{duracion(d.trabajado)}</span>{d.extra > 0 && <span className="block text-sm text-sky-300">+{duracion(d.extra)}</span>}</span>}
+                {d.trabajado > 0 && <span className="shrink-0 text-right"><span className="block font-semibold">{duracion(d.trabajado)}</span></span>}
                 <ChevronRight size={18} aria-hidden className="shrink-0 text-neutral-500" />
               </button>
             </li>
