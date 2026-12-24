@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { ChevronRight, Plus } from "lucide-react";
 import { Etiqueta, Titulo } from "@/components/ui";
-import { celularActivo, docsPorEntregar, useTienda, type Empleado, type Estado } from "@/lib/prototipo/tienda";
+import { celularActivo, docsPorEntregar, fichaPorAbrir, pedirFicha, useTienda, type Empleado, type Estado } from "@/lib/prototipo/tienda";
 import { fechaDe, lunesDe, sumaDias } from "@/lib/prototipo/tiempo";
 import { VERDE } from "./celular";
 import { Alta } from "./alta";
@@ -22,11 +22,12 @@ export function pendientesDe(e: Estado, x: Empleado) {
 
 export function Lista() {
   const e = useTienda();
-  const [vista, setVista] = useState<"lista" | "alta" | string>("lista");
+  const [vista, setVista] = useState<"lista" | "alta" | string>(() => fichaPorAbrir() ?? "lista");
   const [buscar, setBuscar] = useState("");
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [vista]);
+  useEffect(() => pedirFicha(null), []);
   // Tocar "Empleados" en el menú estando en una ficha regresa a la lista.
   useEffect(() => {
     const alMenu = (ev: Event) => { if ((ev as CustomEvent<string>).detail === "/admin/empleados") setVista("lista"); };
@@ -38,7 +39,7 @@ export function Lista() {
   if (vista === "alta") return <Alta e={e} salir={(emp) => setVista(emp ?? "lista")} />;
   if (e.empleados.some((x) => x.id === vista)) return <Ficha key={vista} e={e} emp={vista} volver={() => setVista("lista")} />;
   return (
-    <>
+    <div className="max-w-6xl">
       <div className="flex flex-wrap items-start justify-between gap-x-4">
         <Titulo descripcion="Toca a una persona para ver su ficha. Prueba con datos inventados.">Empleados</Titulo>
         <button type="button" onClick={() => setVista("alta")} className={`${VERDE} mb-6 flex items-center gap-2`}><Plus size={18} aria-hidden /> Nuevo empleado</button>
@@ -62,6 +63,6 @@ export function Lista() {
         })}
         {lista.length === 0 && <li className="p-6 text-center text-sm text-neutral-400">Nadie coincide con esa búsqueda.</li>}
       </ul>
-    </>
+    </div>
   );
 }

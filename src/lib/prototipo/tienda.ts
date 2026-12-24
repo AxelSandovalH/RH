@@ -101,6 +101,7 @@ function inicial(): Estado {
   const jornada = (fecha: string, ...mins: number[]) => (["entrada", "ini_descanso", "fin_descanso", "salida"] as const).forEach((tipo, i) => {
     if (mins[i]) e.marcas.push({ id: e.sig++, emp: YO, fecha, tipo, min: mins[i], estado: "ok" });
   });
+  e.marcas.push({ id: e.sig++, emp: "D003", fecha: HOY, tipo: "entrada", min: 418, estado: "ok" }); // Diego (D004) no ha llegado
   jornada("2027-01-04", 483, 780, 840, 1023);
   jornada("2027-01-05", 480, 780, 840, 1020);
   jornada("2027-01-06", 482, 780, 840, 1082);
@@ -138,7 +139,7 @@ function inicial(): Estado {
 
 /* ---------- Almacén ---------- */
 
-const CLAVE = "xayac-prototipo-6";
+const CLAVE = "xayac-prototipo-7";
 const SEMILLA = inicial();
 let actual = SEMILLA;
 let leido = false;
@@ -248,6 +249,26 @@ export function salidaPendiente(e: Estado, emp: string) {
   const turno = turnoDe(e, emp, fecha), entrada = jornadaDe(e, emp, fecha).entrada!;
   const fin = turno?.fin ?? entrada.min + 540;
   return { fecha, fin, nocturno: esNocturno(turno), vencida: e.ahora >= instante(fecha, fin + RECORDAR_DESPUES), enPausa: (e.pausa[emp] ?? 0) > e.ahora };
+}
+
+const TOLERANCIA = 10; // minutos después de la entrada antes de contar como retardo
+export type Situacion = "turno" | "descanso" | "tarde" | "por_llegar" | "termino" | "falta" | "justificada" | "sin_salida" | "libre";
+export const SITUACION: Record<Situacion, { texto: string; color: string }> = {
+  turno: { texto: "En turno", color: "verde" }, descanso: { texto: "En descanso", color: "azul" }, tarde: { texto: "No ha llegado", color: "ambar" }, por_llegar: { texto: "Por llegar", color: "gris" },
+  termino: { texto: "Terminó", color: "gris" }, falta: { texto: "Falta", color: "rojo" }, justificada: { texto: "Falta justificada", color: "azul" }, sin_salida: { texto: "Sin salida", color: "ambar" }, libre: { texto: "Descansa", color: "gris" },
+};
+
+/** Cómo va una persona en una jornada, según la hora actual. */
+export function situacion(e: Estado, emp: string, fecha: string) {
+  const r = resumenDia(e, emp, fecha), ahora = e.ahora - instante(fecha), t = r.turno;
+  const retardo = r.j.entrada && t && r.j.entrada.min > t.ini + TOLERANCIA ? r.j.entrada.min - t.ini : 0;
+  let clave: Situacion;
+  if (r.j.entrada) clave = r.j.salida ? "termino" : r.estado !== "en_turno" ? "sin_salida" : r.j.descansos.some((d) => d.fin === undefined) ? "descanso" : "turno";
+  else if (r.estado === "justificada") clave = "justificada";
+  else if (!t) clave = "libre";
+  else if (ahora <= t.ini + TOLERANCIA) clave = "por_llegar";
+  else clave = ahora < t.fin ? "tarde" : "falta";
+  return { ...r, clave, retardo, demora: clave === "tarde" ? ahora - t!.ini : 0 };
 }
 
 /* ---------- Acciones del trabajador ---------- */
@@ -390,6 +411,11 @@ export const ligarCelular = (emp: string) => cambiar((e) => {
   delete a.invitacion;
 });
 
+/** Para abrir la ficha de alguien desde otra pantalla. */
+let fichaPedida: string | null = null;
+export const pedirFicha = (emp: string | null) => { fichaPedida = emp; };
+export const fichaPorAbrir = () => fichaPedida;
+
 /* ---------- Personal y expediente ---------- */
 
 const anotar = (e: Estado, emp: string, quien: string, que: string) => e.bitacora.push({ t: e.ahora, emp, quien, que });
@@ -448,10 +474,27 @@ export const anotarDescarga = (emp: string, quien: string, que: string) => cambi
 
 /* ---------- Controles de la prueba ---------- */
 
+/** Los demás empleados de ejemplo checan solos conforme avanza el reloj, para que RH vea movimiento. */
+function simularEquipo(e: Estado, antes: number) {
+  INICIALES.forEach(([emp], i) => {
+    if (emp === YO || emp === e.yo || !celularActivo(e.accesos[emp]) || empleadoDe(e, emp).baja) return;
+    for (let f = sumaDias(fechaDe(antes), -1); f <= fechaDe(e.ahora); f = sumaDias(f, 1)) {
+      const t = turnoDe(e, emp, f);
+      if (!t || (emp === "D004" && f === "2027-01-14")) continue;
+      const plan: [TipoMarca, number][] = [["entrada", t.ini + ((i * 7 + diasEntre(INICIO_REGISTROS, f) * 5) % 16)], ...(t.fin - t.ini > 360 ? ([["ini_descanso", t.ini + 300], ["fin_descanso", t.ini + 360]] as [TipoMarca, number][]) : []), ["salida", t.fin + (i % 5)]];
+      for (const [tipo, min] of plan) {
+        const cuando = instante(f, min), hechas = e.marcas.filter((m) => m.emp === emp && m.fecha === f);
+        if (cuando > antes && cuando <= e.ahora && !hechas.some((m) => m.tipo === tipo) && (tipo === "entrada" || hechas.some((m) => m.tipo === "entrada"))) e.marcas.push({ id: e.sig++, emp, fecha: f, tipo, min, estado: "ok", nota: t.lugar });
+      }
+    }
+  });
+}
+
 export function avanzar(min: number) {
   cambiar((e) => {
     const antes = e.ahora;
     e.ahora += min;
+    simularEquipo(e, antes);
     for (const { id } of activos(e)) {
       const p = salidaPendiente(e, id);
       if (!p) continue;
