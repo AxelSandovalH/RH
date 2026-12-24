@@ -77,10 +77,10 @@ export function MenuLateral({ pie, modulos = null }: { pie: React.ReactNode; mod
       {/* Celular */}
       <header className="sticky top-0 z-20 flex items-center justify-between border-b border-white/10 bg-[#070707]/85 px-4 py-2 backdrop-blur md:hidden">
         <button onClick={() => setAbierto(true)} aria-label="Abrir menú" className="-ml-2 flex size-12 items-center justify-center">
-          <Menu size={32} />
+          <Menu size={28} />
         </button>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/brand/xayac-logo-horizontal-blanco.svg" alt="Xayac" className="h-4 w-auto" />
+        <img src="/brand/xayac-logo-horizontal-blanco.svg" alt="Xayac" className="h-5 w-auto" />
       </header>
       {abierto && (
         <div className="fixed inset-0 z-30 bg-black/70 md:hidden" onClick={() => setAbierto(false)}>

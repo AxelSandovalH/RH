@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, Clock, Shirt, UserRound } from "lucide-react";
 import { Tarjeta } from "@/components/ui";
 import { DOCUMENTOS, EMPLEADO, HOY, SEMANAS, TOPE_SEMANAL, fmtDuracion, sumar, type Dia } from "./datos-ejemplo";
@@ -25,19 +25,27 @@ function hora12(hora: string) {
   return `${Number(h) % 12 || 12}:${m} ${Number(h) < 12 ? "a.m." : "p.m."}`;
 }
 
-export function VistaTrabajador() {
+/** `salida`: enlace para volver al panel de RH mientras es prototipo. */
+export function VistaTrabajador({ salida }: { salida?: React.ReactNode }) {
   const [pantalla, setPantalla] = useState<Pantalla>("hoy");
   const [solicitud, setSolicitud] = useState<Solicitud | null>(null);
   const corregir = () => setPantalla("correccion");
 
+  // Cada pantalla empieza desde arriba.
+  const raiz = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    raiz.current?.parentElement?.scrollTo(0, 0);
+  }, [pantalla]);
+
   return (
-    <div className="mx-auto max-w-lg">
-      <header className="px-4 pt-5">
+    <div ref={raiz} className="mx-auto max-w-lg">
+      <header className="flex min-h-11 items-center justify-between px-4 pt-3">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/brand/xayac-logo-horizontal-blanco.svg" alt="Xayac" className="h-5 w-auto" />
+        {salida}
       </header>
 
-      <div className="flex flex-col gap-5 px-4 pt-6 pb-32">
+      <div className="flex flex-col gap-5 px-4 pt-4 pb-32">
         {pantalla === "hoy" && <Hoy solicitud={solicitud} corregir={corregir} verHistorial={() => setPantalla("historial")} />}
         {pantalla === "historial" && <Historial solicitud={solicitud} corregir={corregir} />}
         {pantalla === "correccion" && <Correccion solicitud={solicitud} enviar={setSolicitud} volver={() => setPantalla("historial")} />}
