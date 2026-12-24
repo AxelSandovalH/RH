@@ -2,7 +2,7 @@
 
 // Armar horarios de muchas personas a la vez. Lo usan RH y los encargados de área.
 
-import { TOPE_SEMANAL, activos, areaDe, cambiar, empleadoDe, hacerTurno, minutosTurno, notificar, tramosDe, turnoDe, type Estado, type Tramo, type Turno } from "./tienda";
+import { TOPE_SEMANAL, activos, areaDe, cambiar, empleadoDe, hacerTurno, minutosTurno, notificar, tramosDe, turnoDe, type Estado, type Empleado, type Tramo, type Turno } from "./tienda";
 import { diaCorto, diasEntre, duracion, fechaCorta, fechaDe, hora, lunesDe, semanaDe, sumaDias } from "./tiempo";
 
 export const VACIA: Turno[] = Array(7).fill(null);
@@ -74,9 +74,56 @@ export function rellenar(lunes: string, celdas: Celda[], turno: { ini: number; f
   return choques;
 }
 
+/* ---------- Llenar turnos con gente ---------- */
+
+/** Quiénes trabajan ese turno ese día en el área (o en toda la empresa). */
+export const enTurno = (e: Estado, area: string | null, lunes: string, dia: number, t: { ini: number; fin: number }) =>
+  [...equipoDe(e, area), ...prestadosA(e, area, lunes)].flatMap((x) => { const b = tramosDe(semanaEnCurso(e, x.id, lunes)[dia]).find((y) => y.ini === t.ini && y.fin === t.fin && (!area || (y.area ?? x.area) === area)); return b ? [{ x, b }] : []; });
+
+export type Candidato = { x: Empleado; libre: boolean; bloqueado: boolean; horas: number; nota: string };
+/** Quién podría cubrir un turno: primero los libres y, entre ellos, los que llevan menos horas en la semana. */
+export function candidatos(e: Estado, area: string | null, lunes: string, p: { ini: number; fin: number; dia: number }): Candidato[] {
+  return equipoDe(e, area).map((x) => {
+    const semana = semanaEnCurso(e, x.id, lunes), otros = tramosDe(semana[p.dia]).filter((b) => b.ini !== p.ini || b.fin !== p.fin), choca = otros.find((b) => encima(b, p));
+    const bloqueado = !!choca?.area && choca.area !== x.area, horas = semana.reduce((t, d) => t + minutosTurno(d), 0);
+    const antes = p.dia ? semana[p.dia - 1] : turnoDe(e, x.id, sumaDias(lunes, -1)), luego = semana[p.dia + 1];
+    const nota = bloqueado ? `Apoya en ${areaDe(e, choca!.area)} de ${hora(choca!.ini)} a ${hora(choca!.fin)}`
+      : choca ? `Está de ${hora(choca.ini)} a ${hora(choca.fin)}; se cambiaría a este`
+      : otros.length ? `Quedaría doble con ${otros.map(corto).join(" y ")}`
+      : antes && p.ini + 1440 - antes.fin < DESCANSO_MINIMO ? `Un día antes sale a las ${hora(antes.fin)}`
+      : luego && luego.ini + 1440 - p.fin < DESCANSO_MINIMO ? `Al otro día entra a las ${hora(luego.ini)}`
+      : semana.every((d, i) => i === p.dia || d) ? "Se quedaría sin día de descanso" : "";
+    return { x, libre: !otros.length, bloqueado, horas, nota };
+  }).sort((a, b) => Number(b.libre) - Number(a.libre) || Number(!!a.nota) - Number(!!b.nota) || a.horas - b.horas);
+}
+
+export type CambioPlazas = { turno: { ini: number; fin: number }; dia: number; dias: number[]; poner: string[]; quitar: string[]; pide: number };
+/** Deja a esa gente en el turno. El día elegido reemplaza lo que choque; al repetir en otros días, quien ya está ocupado no se mueve. */
+export function llenarTurno(lunes: string, area: string | null, c: CambioPlazas) {
+  let ocupados = 0;
+  cambiar((e) => {
+    const hoy = fechaDe(e.ahora), fechas = semanaDe(lunes), id = `${c.turno.ini}-${c.turno.fin}`, pide = ((e.cobertura[area ?? "*"] ??= {})[id] ??= Array(7).fill(0));
+    pide[c.dia] = c.pide;
+    for (const emp of [...c.quitar, ...c.poner]) {
+      const x = empleadoDe(e, emp), semana = [...semanaEnCurso(e, emp, lunes)], entra = c.poner.includes(emp);
+      for (const i of c.dias) {
+        if (fechas[i] < hoy) continue;
+        const todos = tramosDe(semana[i]).map((b) => ({ ...b, area: b.area ?? x.area })), es = (b: Tramo) => b.ini === c.turno.ini && b.fin === c.turno.fin && b.area === x.area;
+        if (entra === todos.some(es)) continue;
+        if (!entra) { semana[i] = hacerTurno(todos.filter((b) => !es(b)), x.lugar); continue; }
+        const chocan = todos.filter((b) => encima(b, c.turno));
+        if (chocan.length && (i !== c.dia || chocan.some((b) => b.area !== x.area))) { ocupados++; continue; }
+        semana[i] = hacerTurno([...todos.filter((b) => !chocan.includes(b)), { ini: c.turno.ini, fin: c.turno.fin, area: x.area }], x.lugar);
+      }
+      ponerBorrador(e, emp, lunes, semana);
+    }
+  });
+  return ocupados;
+}
+
 export type Foto = Record<string, Turno[]>;
 export const fotoDe = (e: Estado, emps: string[], lunes: string): Foto => Object.fromEntries(emps.map((id) => [id, semanaEnCurso(e, id, lunes)]));
-export const restaurar = (lunes: string, foto: Foto) => cambiar((e) => { for (const [emp, dias] of Object.entries(foto)) ponerBorrador(e, emp, lunes, dias); });
+export const restaurar = (lunes: string, foto: Foto, cobertura?: Estado["cobertura"]) => cambiar((e) => { if (cobertura) e.cobertura = cobertura; for (const [emp, dias] of Object.entries(foto)) ponerBorrador(e, emp, lunes, dias); });
 
 /** Pone una semana ya hecha, respetando los días pasados y lo prestado. */
 function aplicar(e: Estado, emp: string, lunes: string, dias: Turno[]) {

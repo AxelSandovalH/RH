@@ -3,11 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, Eraser, Plus, Undo2 } from "lucide-react";
 import { TOPE_SEMANAL, areaDe, editarEmpleado, empleadoDe, minutosTurno, tramosDe, type Empleado, type Estado, type TurnoGuardado } from "@/lib/prototipo/tienda";
-import { asignar, cobertura, copiarSemana, corto, crearTurno, equipoDe, estadoArea, fotoDe, guardarPlantilla, huecos, ocupado, pedirGente, pedirPrestamo, prestadosA, publicarArea, rellenar, restaurar, revisar, semanaEnCurso, usarPlantilla, type Celda, type Foto, type Quien } from "@/lib/prototipo/horarios";
+import { asignar, cobertura, copiarSemana, corto, crearTurno, equipoDe, estadoArea, fotoDe, guardarPlantilla, huecos, llenarTurno, ocupado, pedirGente, pedirPrestamo, prestadosA, publicarArea, rellenar, restaurar, revisar, semanaEnCurso, usarPlantilla, type CambioPlazas, type Celda, type Foto, type Quien } from "@/lib/prototipo/horarios";
 import { diaCorto, duracion, fechaDe, fechaLarga, hora, numDia, plano, semanaDe, sumaDias } from "@/lib/prototipo/tiempo";
 import { EditorTurno, OtroHorario, type Cambio } from "./editor-turno";
+import { EditorPlaza, VistaTurnos, type Plaza } from "./turnos";
 import { BOTON, CAMPO, TURNO, TURNO_ELEGIDO, VERDE } from "./estilos";
 
+type Modo = "turnos" | "persona" | "turno";
+let ultimoModo: Modo = "turnos"; // se conserva al cambiar de área o de semana
 const PINCEL = "min-h-11 shrink-0 cursor-pointer rounded-lg border px-3 text-sm whitespace-nowrap";
 
 /**
@@ -22,13 +25,14 @@ export function Cuadricula({ e, area, lunes, quien, compacto: celular }: { e: Es
     return () => o.disconnect();
   }, []);
   const equipo = equipoDe(e, area), prestados = prestadosA(e, area, lunes), fechas = semanaDe(lunes), hoy = fechaDe(e.ahora), pasada = fechas[6] < hoy;
-  const [vista, setVista] = useState<"dia" | "semana">("dia"), [dia, setDia] = useState(() => Math.max(0, fechas.indexOf(hoy))), porDia = compacto && vista === "dia";
+  const [vista, setVista] = useState<"dia" | "semana">("dia"), [dia, setDia] = useState(() => Math.max(0, fechas.indexOf(hoy)));
   const [editar, setEditar] = useState<{ emp: string; dia: number | null } | null>(null);
-  const [fotos, setFotos] = useState<Foto[]>([]), [aviso, setAviso] = useState<{ texto: string; alerta?: boolean } | null>(null), [panel, setPanel] = useState<"" | "plantilla" | "prestamo" | "gente">("");
+  const [fotos, setFotos] = useState<{ dias: Foto; gente: Estado["cobertura"] }[]>([]), [aviso, setAviso] = useState<{ texto: string; alerta?: boolean } | null>(null), [panel, setPanel] = useState<"" | "plantilla" | "prestamo" | "gente">("");
   // Rellenar: un turno elegido (null es descanso) que se pone con cada toque o arrastrando.
-  const [modo, setModo] = useState<"persona" | "turno">("persona"), [pincel, setPincel] = useState<{ ini: number; fin: number } | null>(() => e.turnos[0]), [doble, setDoble] = useState(false), [creando, setCreando] = useState(false);
+  const [modo, setModo] = useState<Modo>(ultimoModo), [pincel, setPincel] = useState<{ ini: number; fin: number } | null>(() => e.turnos[0]), [doble, setDoble] = useState(false), [creando, setCreando] = useState(false);
   const [buscar, setBuscar] = useState(""), [puesto, setPuesto] = useState(""), [soloSin, setSoloSin] = useState(false), [movidos, setMovidos] = useState<string[]>([]);
   const barra = useRef<HTMLElement>(null), [alto, setAlto] = useState(0); // la fila de días se queda debajo de la barra de turnos
+  const porDia = compacto && (vista === "dia" || modo === "turnos"), [plaza, setPlaza] = useState<Plaza | null>(null);
   const llenando = modo === "turno" && !pasada, trazo = useRef<"poner" | "sumar" | "quitar" | null>(null), porMouse = useRef(false);
   useEffect(() => {
     const soltar = () => { trazo.current = null; };
@@ -46,7 +50,7 @@ export function Cuadricula({ e, area, lunes, quien, compacto: celular }: { e: Es
   const estado = estadoArea(e, area, lunes), vacia = !pasada && equipo.length > 0 && equipo.every((x) => !semanaEnCurso(e, x.id, lunes).some(Boolean));
   const porAcomodar = equipo.filter((x) => !semanaEnCurso(e, x.id, lunes).some(Boolean));
   const hayPrevia = equipo.some((x) => semanaEnCurso(e, x.id, sumaDias(lunes, -7)).some(Boolean));
-  const recordar = () => setFotos((f) => [...f.slice(-19), fotoDe(e, equipo.map((x) => x.id), lunes)]);
+  const recordar = () => setFotos((f) => [...f.slice(-19), { dias: fotoDe(e, equipo.map((x) => x.id), lunes), gente: e.cobertura }]);
   const conFoto = (texto: string, hacer: () => void) => { recordar(); hacer(); setPanel(""); setAviso({ texto }); };
 
   function aplicar(celdas: Celda[], como: "poner" | "sumar" | "quitar") {
@@ -60,7 +64,7 @@ export function Cuadricula({ e, area, lunes, quien, compacto: celular }: { e: Es
     trazo.current = como;
     aplicar(dias.map((i) => [x.id, i]), como);
   }
-  const deshacer = () => { restaurar(lunes, fotos.at(-1)!); setFotos(fotos.slice(0, -1)); setAviso(null); };
+  const deshacer = () => { restaurar(lunes, fotos.at(-1)!.dias, fotos.at(-1)!.gente); setFotos(fotos.slice(0, -1)); setAviso(null); };
   // Con mucha gente: buscar, filtrar y agrupar (por área, o por puesto dentro de un área).
   const grande = equipo.length > 15, puestos = grande ? [...new Set(equipo.map((x) => x.puesto))].sort() : [];
   const sinTurno = grande ? equipo.filter((x) => !semanaEnCurso(e, x.id, lunes).some(Boolean)).length : 0;
@@ -80,6 +84,12 @@ export function Cuadricula({ e, area, lunes, quien, compacto: celular }: { e: Es
   }
   const libres = [0, 1, 2, 3, 4, 5, 6].filter((i) => fechas[i] >= hoy), entreSemana = libres.filter((i) => i < 5);
 
+  function guardarPlaza(c: CambioPlazas) {
+    recordar();
+    const ocupados = llenarTurno(lunes, area, c);
+    setAviso({ texto: `${corto(c.turno)} ${c.dias.length > 1 ? `en ${c.dias.length} días` : `el ${diaCorto(fechas[c.dia]).toLowerCase()} ${numDia(fechas[c.dia])}`}: ${c.poner.length === 1 ? "1 persona" : `${c.poner.length} personas`}.${ocupados ? ` ${ocupados === 1 ? "Un lugar quedó" : `${ocupados} lugares quedaron`} sin llenar porque ya tenían otro turno.` : ""}`, alerta: ocupados > 0 });
+    setPlaza(null);
+  }
   function guardar(c: Cambio) {
     recordar();
     const x = empleadoDe(e, c.emps[0]), puesto = c.fijo ? c.bloques.find((b) => b.funcion?.trim())?.funcion?.trim() : undefined;
@@ -201,7 +211,7 @@ export function Cuadricula({ e, area, lunes, quien, compacto: celular }: { e: Es
         </section>
       )}
       {pasada && <p className="text-sm text-neutral-400">Semana pasada: solo se puede consultar.</p>}
-      {!pasada && equipo.length > 0 && <div role="group" aria-label="Cómo llenar el horario" className={`grid grid-cols-2 gap-1 rounded-xl border border-white/10 p-1 ${compacto ? "" : "max-w-md"}`}>{([["persona", "Persona por persona"], ["turno", "Rellenar con un turno"]] as const).map(([k, t]) => <button key={k} type="button" aria-pressed={modo === k} onClick={() => { setModo(k); setAviso(null); }} className={`min-h-10 cursor-pointer rounded-lg px-1 text-sm ${modo === k ? "bg-white/15 font-semibold" : "text-neutral-400"}`}>{t}</button>)}</div>}
+      {equipo.length > 0 && <div role="group" aria-label="Cómo llenar el horario" className={`grid gap-1 rounded-xl border border-white/10 p-1 ${pasada ? "grid-cols-2" : "grid-cols-3"} ${compacto ? "" : "max-w-xl"}`}>{([["turnos", "Llenar turnos"], ["persona", "Por persona"], ["turno", "Rellenar"]] as const).filter(([k]) => !pasada || k !== "turno").map(([k, t]) => <button key={k} type="button" aria-pressed={modo === k} onClick={() => { ultimoModo = k; setModo(k); setAviso(null); }} className={`min-h-10 cursor-pointer rounded-lg px-1 text-sm ${modo === k ? "bg-white/15 font-semibold" : "text-neutral-400"}`}>{t}</button>)}</div>}
       {llenando && equipo.length > 0 && (
         <section ref={barra} aria-label="Turno para rellenar" className={`sticky z-10 flex flex-col gap-1 rounded-2xl border border-white/15 bg-[#161616] p-3 ${celular ? "top-0" : "top-16 md:top-0"}`}>
           <div className={`flex gap-2 ${compacto ? "-mx-3 overflow-x-auto px-3 [scrollbar-width:none]" : "flex-wrap"}`}>
@@ -217,9 +227,9 @@ export function Cuadricula({ e, area, lunes, quien, compacto: celular }: { e: Es
           {aviso && <p role="status" className={`pb-1 text-sm ${aviso.alerta ? "text-amber-300" : "text-neutral-300"}`}>{aviso.texto}</p>}
         </section>
       )}
-      {!pasada && !porDia && <p className="text-sm text-neutral-400">{!llenando ? "Toca un día para poner o cambiar el turno. Toca un nombre para llenar varios días." : `${celular ? "Toca" : "Toca o arrastra sobre"} los días para ponerlo; toca otra vez para quitarlo. Con el nombre se llena de lunes a viernes.`}</p>}
+      {!pasada && (!porDia || modo === "turnos") && <p className="text-sm text-neutral-400">{modo === "turnos" ? "Toca un turno para elegir quién lo trabaja." : !llenando ? "Toca un día para poner o cambiar el turno. Toca un nombre para llenar varios días." : `${celular ? "Toca" : "Toca o arrastra sobre"} los días para ponerlo; toca otra vez para quitarlo. Con el nombre se llena de lunes a viernes.`}</p>}
       {llenando && porDia && <p className="text-sm text-neutral-400">Toca a quienes les toca ese turno.{delPincel && delPincel[dia].pide > 0 && ` Van ${delPincel[dia].hay} de ${delPincel[dia].pide}.`}</p>}
-      {compacto && equipo.length > 0 && <button type="button" onClick={() => setVista(vista === "dia" ? "semana" : "dia")} className="-my-2 min-h-11 cursor-pointer self-end text-sm text-emerald-400">{vista === "dia" ? "Ver la semana" : "Ver por día"}</button>}
+      {compacto && modo !== "turnos" && equipo.length > 0 && <button type="button" onClick={() => setVista(vista === "dia" ? "semana" : "dia")} className="-my-2 min-h-11 cursor-pointer self-end text-sm text-emerald-400">{vista === "dia" ? "Ver la semana" : "Ver por día"}</button>}
       {aviso && !llenando && (
         <div role="status" className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.05] py-1 pr-2 pl-4 text-sm">
           <p className={`py-2 ${aviso.alerta ? "text-amber-300" : ""}`}>{aviso.texto}</p>
@@ -227,7 +237,7 @@ export function Cuadricula({ e, area, lunes, quien, compacto: celular }: { e: Es
         </div>
       )}
 
-      {grande && (
+      {grande && modo !== "turnos" && (
         <div className="flex flex-wrap gap-2">
           <input type="search" aria-label="Buscar en el horario" value={buscar} onChange={(ev) => setBuscar(ev.target.value)} placeholder="Buscar nombre o puesto" className={`${CAMPO} w-full sm:w-64`} />
           <select aria-label="Filtrar por puesto" value={puesto} onChange={(ev) => setPuesto(ev.target.value)} className={`${CAMPO} flex-1 sm:flex-none`}><option value="">Todos los puestos</option>{puestos.map((p) => <option key={p}>{p}</option>)}</select>
@@ -235,16 +245,16 @@ export function Cuadricula({ e, area, lunes, quien, compacto: celular }: { e: Es
           {!filtrando && <button type="button" onClick={() => setMovidos(grupos.every((g) => abierto(g.nombre)) === (equipo.length <= 40) ? grupos.map((g) => g.nombre) : [])} className={BOTON}>{grupos.every((g) => abierto(g.nombre)) ? "Cerrar grupos" : "Abrir grupos"}</button>}
         </div>
       )}
-      {equipo.length > 0 && visibles.length === 0 && <p className="rounded-2xl border border-white/10 p-6 text-center text-sm text-neutral-400">Nadie coincide con la búsqueda.</p>}
+      {equipo.length > 0 && modo !== "turnos" && visibles.length === 0 && <p className="rounded-2xl border border-white/10 p-6 text-center text-sm text-neutral-400">Nadie coincide con la búsqueda.</p>}
 
       {equipo.length === 0 ? <p className="rounded-2xl border border-white/10 p-6 text-center text-sm text-neutral-400">Esta área no tiene gente. Asígnala desde la ficha de cada empleado.</p> : porDia ? (
         <>
           <div className="grid grid-cols-7 gap-1">
             {fechas.map((f, i) => <button key={f} type="button" aria-pressed={dia === i} aria-label={`Ver ${fechaLarga(f)}`} onClick={() => setDia(i)} className={`relative min-h-14 cursor-pointer rounded-xl text-center text-xs ${dia === i ? "bg-white/15" : "hover:bg-white/5"} ${f === hoy ? "text-emerald-400" : "text-neutral-400"} ${f < hoy ? "opacity-50" : ""}`}>{diaCorto(f)}<span className="block text-base font-semibold text-neutral-100">{numDia(f)}</span>{!vacia && pendientes.some((h) => h.i === i) && <span title="Falta gente" className="absolute top-1.5 right-1.5 size-2 rounded-full bg-red-400" />}</button>)}
           </div>
-          <ul className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03]">{grande ? grupos.map(renglonGrupo) : equipo.map((x) => renglon(x))}{prestados.map((x) => renglon(x, true))}</ul>
+          {modo === "turnos" ? <VistaTurnos e={e} area={area} lunes={lunes} dia={dia} abrir={setPlaza} /> : <ul className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03]">{grande ? grupos.map(renglonGrupo) : equipo.map((x) => renglon(x))}{prestados.map((x) => renglon(x, true))}</ul>}
         </>
-      ) : (
+      ) : modo === "turnos" ? <VistaTurnos e={e} area={area} lunes={lunes} dia={null} abrir={setPlaza} /> : (
         <div role="grid" aria-label="Horario de la semana" className={`rounded-2xl border border-white/10 bg-white/[0.02] ${compacto ? "-mx-2 px-1.5 pb-1" : "px-2 pb-2"}`}>
           <div role="row" style={{ marginTop: 0, top: `calc(var(--tope) + ${alto}px)` }} className={`sticky z-[9] grid rounded-t-2xl bg-[#0d0d0d] ${cols} gap-1 py-1 ${celular ? "[--tope:0px]" : "[--tope:4rem] md:[--tope:0px]"}`}>
             <span />
@@ -256,7 +266,7 @@ export function Cuadricula({ e, area, lunes, quien, compacto: celular }: { e: Es
         </div>
       )}
 
-      {(!vacia || panel === "gente") && <Cobertura e={e} area={area} lunes={lunes} compacto={compacto} editando={panel === "gente"} editar={() => setPanel(panel === "gente" ? "" : "gente")} pasada={pasada} cols={cols} dia={porDia ? dia : null} />}
+      {modo !== "turnos" && (!vacia || panel === "gente") && <Cobertura e={e} area={area} lunes={lunes} compacto={compacto} editando={panel === "gente"} editar={() => setPanel(panel === "gente" ? "" : "gente")} pasada={pasada} cols={cols} dia={porDia ? dia : null} />}
 
       {notas.length > 0 && (
         <details className="rounded-2xl border border-white/10 bg-white/[0.02] p-4 text-sm" open={!compacto && notas.length < 6}>
@@ -283,6 +293,7 @@ export function Cuadricula({ e, area, lunes, quien, compacto: celular }: { e: Es
           </button>
         </div>
       )}
+      {plaza && <EditorPlaza e={e} area={area} lunes={lunes} plaza={plaza} celular={celular} cerrar={() => setPlaza(null)} guardar={guardarPlaza} />}
       {editar && <EditorTurno key={`${editar.emp}${editar.dia}`} e={e} area={area} lunes={lunes} emp={editar.emp} dia={editar.dia} quien={quien} celular={celular} cerrar={() => setEditar(null)} guardar={guardar} />}
     </div>
   );

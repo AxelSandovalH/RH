@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Check, Plus, X } from "lucide-react";
+import { useState } from "react";
+import { Check, Plus } from "lucide-react";
 import { activos, areaDe, empleadoDe, tramosDe, type Estado, type Tramo } from "@/lib/prototipo/tienda";
 import { corto, crearTurno, encima, equipoDe, huecos, semanaEnCurso, type Quien } from "@/lib/prototipo/horarios";
 import { DIA, deCampo, diaCorto, fechaDe, hora, numDia, plano, semanaDe } from "@/lib/prototipo/tiempo";
 import { BOTON, CAMPO, VERDE } from "./estilos";
+import { Ventana } from "./ventana";
 
 export type Cambio = { emps: string[]; dias: number[]; bloques: Tramo[]; fijo: boolean };
 const rango = (t: { ini: number; fin: number }) => `${hora(t.ini)} a ${hora(t.fin)}`;
@@ -23,8 +24,6 @@ export function EditorTurno({ e, area, lunes, emp, dia, quien, celular, cerrar, 
   const [dias, setDias] = useState<number[]>(dia !== null ? [dia] : entreSemana.length ? entreSemana : libres);
   const [bloques, setBloques] = useState<Tramo[] | null>(() => { const p = delDia(true); return p.length ? p.map(({ ini, fin, funcion }) => ({ ini, fin, funcion })) : null; }); // null: aún no elige; []: descansa
   const [otros, setOtros] = useState<string[]>([]), [buscar, setBuscar] = useState(""), [fijo, setFijo] = useState(false), [segundo, setSegundo] = useState(false), [creando, setCreando] = useState<number | null>(null);
-  const caja = useRef<HTMLDivElement>(null);
-  useEffect(() => { caja.current?.focus({ preventScroll: true }); }, []);
 
   const cuantos = Math.max(1, bloques?.length ?? 0) + (segundo && bloques?.length === 1 ? 1 : 0);
   const poner = (i: number, t: { ini: number; fin: number }) => { const b = [...(bloques ?? [])]; b[i] = { ini: t.ini, fin: t.fin, funcion: b[i]?.funcion }; setBloques(b); setCreando(null); if (i) setSegundo(false); };
@@ -37,14 +36,11 @@ export function EditorTurno({ e, area, lunes, emp, dia, quien, celular, cerrar, 
   const listo = dias.length > 0 && bloques !== null && bloques.every((b) => b.funcion === undefined || b.funcion.trim());
 
   return (
-    <div className={`fixed inset-0 z-50 flex justify-center bg-black/70 ${celular ? "items-end" : "items-end sm:items-center sm:p-6"}`} onClick={(ev) => { if (ev.target === ev.currentTarget) cerrar(); }}>
-      <div ref={caja} role="dialog" aria-modal="true" aria-label={`Turno de ${x.nombre}`} tabIndex={-1} onKeyDown={(ev) => { if (ev.key === "Escape") cerrar(); }}
-        className={`flex max-h-[92%] w-full max-w-xl flex-col overflow-hidden border-white/15 bg-[#121212] !outline-none ${celular ? "rounded-t-3xl border-t" : "rounded-t-3xl border-t sm:rounded-3xl sm:border"}`}>
-        <div className="flex items-start justify-between gap-3 border-b border-white/10 py-3 pr-3 pl-5">
-          <div><h2 className="text-xl font-semibold">{x.nombre}</h2><p className="text-sm text-neutral-400">{x.puesto}</p></div>
-          <button type="button" onClick={cerrar} aria-label="Cerrar" className="flex size-11 cursor-pointer items-center justify-center text-neutral-400"><X size={22} aria-hidden /></button>
-        </div>
-        <div className="flex flex-1 flex-col gap-6 overflow-y-auto p-5">
+    <Ventana titulo={x.nombre} detalle={x.puesto} etiqueta={`Turno de ${x.nombre}`} celular={celular} cerrar={cerrar} pie={
+          <button type="button" disabled={!listo} onClick={() => guardar({ emps: [emp, ...otros], dias, bloques: bloques!, fijo })} className={`${VERDE} min-h-12 w-full text-base`}>
+            {!dias.length ? "Elige al menos un día" : bloques === null ? "Elige un turno" : `Guardar${dias.length > 1 ? ` en ${dias.length} días` : ""}${otros.length ? ` a ${otros.length + 1} personas` : ""}`}
+          </button>
+    }>
           <section>
             <h3 className="mb-2 font-semibold">¿Qué días?</h3>
             <div className="grid grid-cols-7 gap-1.5">
@@ -85,14 +81,7 @@ export function EditorTurno({ e, area, lunes, emp, dia, quien, celular, cerrar, 
               <div className="mt-2 flex flex-wrap gap-2">{equipo.filter((y) => otros.includes(y.id) || plano(`${y.nombre} ${y.puesto}`).includes(plano(buscar.trim()))).sort((a, b) => Number(otros.includes(b.id)) - Number(otros.includes(a.id))).slice(0, Math.max(15, otros.length + 8)).map((y) => <button key={y.id} type="button" aria-pressed={otros.includes(y.id)} onClick={() => { setOtros(alternar(otros, y.id)); setFijo(false); }} className={`min-h-11 cursor-pointer rounded-full border px-4 text-sm ${marcada(otros.includes(y.id))}`}>{y.nombre}</button>)}</div>
             </details>
           )}
-        </div>
-        <div className="border-t border-white/10 p-4">
-          <button type="button" disabled={!listo} onClick={() => guardar({ emps: [emp, ...otros], dias, bloques: bloques!, fijo })} className={`${VERDE} min-h-12 w-full text-base`}>
-            {!dias.length ? "Elige al menos un día" : bloques === null ? "Elige un turno" : `Guardar${dias.length > 1 ? ` en ${dias.length} días` : ""}${otros.length ? ` a ${otros.length + 1} personas` : ""}`}
-          </button>
-        </div>
-      </div>
-    </div>
+    </Ventana>
   );
 }
 
