@@ -1,12 +1,13 @@
 "use client";
 
-import { avanzar, irAManana, ponerInternet, ponerUbicacion, reiniciar, useTienda, type Estado } from "@/lib/prototipo/tienda";
+import { avanzar, irAManana, ponerInternet, ponerUbicacion, reiniciar, useTienda, verIngreso, type Estado } from "@/lib/prototipo/tienda";
 import { DIA, diaCorto, fechaCorta, fechaDe, hora } from "@/lib/prototipo/tiempo";
 
 const LUGAR: [Estado["ubicacion"], string][] = [["en_zona", "En zona"], ["fuera", "A 300 m"], ["sin_gps", "Sin GPS"]];
 
 /** Simula el paso del tiempo, la ubicación y el internet. No es parte de la app. */
-export function Controles() {
+/** `alUsar` cierra la hoja en el celular cuando el control cambia de pantalla. */
+export function Controles({ alUsar }: { alUsar?: () => void }) {
   const e = useTienda(), hoy = fechaDe(e.ahora);
   const boton = "min-h-11 cursor-pointer rounded-lg border border-white/15 px-3 text-sm hover:bg-white/5";
   const activo = "min-h-11 cursor-pointer rounded-lg border border-amber-300 bg-amber-300/15 px-3 text-sm text-amber-200";
@@ -30,7 +31,9 @@ export function Controles() {
       <div className="mt-2 flex flex-wrap gap-2">
         {[true, false].map((v) => <button key={String(v)} type="button" aria-pressed={e.internet === v} onClick={() => ponerInternet(v)} className={e.internet === v ? activo : boton}>{v ? "Con internet" : "Sin internet"}</button>)}
       </div>
-      <button type="button" onClick={reiniciar} className="mt-4 min-h-11 cursor-pointer text-sm text-neutral-300 underline">Empezar de cero</button>
+      <p className="mt-4 text-sm text-neutral-300">Primer ingreso</p>
+      <button type="button" aria-pressed={e.ingreso} onClick={() => { verIngreso(!e.ingreso); alUsar?.(); }} className={`mt-2 ${e.ingreso ? activo : boton}`}>{e.ingreso ? "Cerrar primer ingreso" : "Ver primer ingreso"}</button>
+      <button type="button" onClick={reiniciar} className="mt-4 block min-h-11 cursor-pointer text-sm text-neutral-300 underline">Empezar de cero</button>
     </section>
   );
 }

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { Blocks, CalendarClock, ClipboardCheck, Fingerprint, Home, Inbox, Lock, Megaphone, Menu, ScanFace, Shirt, Smartphone, Users, X } from "lucide-react";
+import { Blocks, CalendarClock, ClipboardCheck, Fingerprint, Home, Inbox, Lock, Megaphone, Menu, ScanFace, Shirt, Smartphone, TabletSmartphone, Users, X } from "lucide-react";
 import { useTienda } from "@/lib/prototipo/tienda";
 
 const MODULOS: { href: string; label: string; icon: typeof Home; modulo?: string }[] = [
@@ -22,6 +22,7 @@ const PRUEBA: { href: string; label: string; icon: typeof Home }[] = [
   { href: "/admin/peticiones", label: "Peticiones", icon: Inbox },
   { href: "/admin/horarios", label: "Horarios", icon: CalendarClock },
   { href: "/admin/avisos", label: "Avisos", icon: Megaphone },
+  { href: "/admin/celulares", label: "Celulares", icon: TabletSmartphone },
 ];
 
 export function MenuLateral({ pie, modulos = null }: { pie: React.ReactNode; modulos?: string[] | null }) {

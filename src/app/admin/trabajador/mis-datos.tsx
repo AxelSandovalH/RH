@@ -3,20 +3,22 @@
 import { useState } from "react";
 import { FileText, Shirt } from "lucide-react";
 import { Tarjeta } from "@/components/ui";
-import { EMPLEADOS, YO } from "@/lib/prototipo/tienda";
+import { EMPLEADOS, YO, celularActivo, type Estado } from "@/lib/prototipo/tienda";
+import { fechaCorta, fechaDe, momento } from "@/lib/prototipo/tiempo";
 import { H1, Hoja } from "./piezas";
 
 const DOCUMENTOS = [
-  { nombre: "Acuerdo de registro electrónico", estado: "Firmado el 4 de enero de 2027", detalle: "Tú y la empresa aceptaron usar este sistema para registrar tu jornada." },
-  { nombre: "Aviso de privacidad", estado: "Recibido el 4 de enero de 2027", detalle: "Tu ubicación solo se toma en el momento de checar. No se te sigue durante el día." },
-  { nombre: "Capacitación", estado: "Completada el 4 de enero de 2027", detalle: "Aprendiste a checar, consultar tu historial y pedir correcciones." },
+  { nombre: "Acuerdo de registro electrónico", estado: "Aceptado", detalle: "Tú y la empresa aceptaron usar este sistema para registrar tu jornada." },
+  { nombre: "Aviso de privacidad", estado: "Recibido", detalle: "Tu ubicación solo se toma en el momento de checar. No se te sigue durante el día." },
+  { nombre: "Capacitación", estado: "Vista", detalle: "Aprendiste a checar, consultar tu historial y pedir correcciones." },
 ];
 
-export function MisDatos() {
+export function MisDatos({ e }: { e: Estado }) {
   const [verCurp, setVerCurp] = useState(false);
   const [verDocs, setVerDocs] = useState(false);
   const yo = EMPLEADOS.find((x) => x.id === YO)!;
-  const datos = [["CURP", verCurp ? "[CURP de ejemplo]" : "•••• •••• •••• ••"], ["Empresa", "Empresa Demo, S.A. de C.V."], ["RFC", "[RFC de la empresa]"], ["Lugar", "Plaza Demo"]];
+  const acceso = e.accesos[YO], celular = celularActivo(acceso), fechaAceptado = momento(acceso.documentos ?? e.ahora);
+  const datos = [["CURP", verCurp ? "[CURP de ejemplo]" : "•••• •••• •••• ••"], ["Empresa", "Empresa Demo, S.A. de C.V."], ["RFC", "[RFC de la empresa]"], ["Lugar", "Plaza Demo"], ["Celular", celular ? `Este, desde el ${fechaCorta(fechaDe(celular.desde))}` : "Sin ligar"]];
   return (
     <>
       <div><h1 className={H1}>{yo.nombre}</h1><p className="mt-1 text-neutral-400">{yo.puesto}, número {yo.id}</p></div>
@@ -37,7 +39,7 @@ export function MisDatos() {
       {verDocs && (
         <Hoja titulo="Documentos y privacidad" cerrar={() => setVerDocs(false)}>
           <ul className="divide-y divide-white/10">
-            {DOCUMENTOS.map((d) => <li key={d.nombre} className="py-3"><p className="font-medium">{d.nombre}</p><p className="text-sm text-emerald-300">{d.estado}</p><p className="mt-1 text-sm text-neutral-300">{d.detalle}</p></li>)}
+            {DOCUMENTOS.map((d) => <li key={d.nombre} className="py-3"><p className="font-medium">{d.nombre}</p><p className="text-sm text-emerald-300">{d.estado} el {fechaAceptado}</p><p className="mt-1 text-sm text-neutral-300">{d.detalle}</p></li>)}
           </ul>
         </Hoja>
       )}

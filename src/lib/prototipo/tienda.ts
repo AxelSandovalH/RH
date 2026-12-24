@@ -23,11 +23,15 @@ export type Peticion = {
   ajuste?: string; // horas que RH cambió al aprobar
 };
 export type Aviso = { id: number; titulo: string; texto: string; importante: boolean; creado: number; leidos: string[]; retirado?: boolean };
+export type Celular = { nombre: string; desde: number; hasta?: number }; // con `hasta`, ya no puede checar
+export type Acceso = { celulares: Celular[]; invitacion?: { codigo: string; vence: number }; documentos?: number };
 export type Destino = "hoy" | "horario" | "avisos" | `dia:${string}`;
 export type Notificacion = { id: number; emp: string; t: number; texto: string; ir: Destino; vista?: boolean; recordatorio?: boolean };
 export type Estado = {
   sig: number; ahora: number; ubicacion: "en_zona" | "fuera" | "sin_gps"; internet: boolean;
   marcas: Marca[]; horarios: Record<string, Record<string, Semana>>; peticiones: Peticion[]; avisos: Aviso[]; notificaciones: Notificacion[];
+  accesos: Record<string, Acceso>;
+  ingreso: boolean; // la prueba está mostrando el primer ingreso del trabajador
   pausa: Record<string, number>; // hasta cuándo no recordar la salida ("sigo trabajando")
 };
 
@@ -53,7 +57,7 @@ export const TEXTO_MARCA: Record<TipoMarca, string> = { entrada: "Entrada", ini_
 
 function inicial(): Estado {
   const HOY = "2027-01-14";
-  const e: Estado = { sig: 1, ahora: instante(HOY, 7 * 60 + 55), ubicacion: "en_zona", internet: true, marcas: [], horarios: {}, peticiones: [], avisos: [], notificaciones: [], pausa: {} };
+  const e: Estado = { sig: 1, ahora: instante(HOY, 7 * 60 + 55), ubicacion: "en_zona", internet: true, marcas: [], horarios: {}, peticiones: [], avisos: [], notificaciones: [], accesos: {}, ingreso: false, pausa: {} };
   EMPLEADOS.forEach(({ id }, i) => {
     const ini = [8, 8, 7, 7, 8, 22, 8, 9][i] * 60, lugar = LUGARES[i % 4 === 3 ? 1 : 0];
     const normal: Turno[] = [0, 1, 2, 3, 4, 5, 6].map((d) => (d === 6 ? null : { ini, fin: ini + (d === 5 ? 6 : i === 5 ? 8 : 9) * 60, lugar }));
@@ -82,13 +86,18 @@ function inicial(): Estado {
     { id: 94, titulo: "Junta de seguridad el viernes", texto: "Nos vemos el viernes 15 a las 8:30 a.m. en la entrada principal. Dura 20 minutos y cuenta como tiempo trabajado.", importante: true, creado: instante("2027-01-13", 960), leidos: ["D001", "D003", "D004"] },
     { id: 95, titulo: "Llegaron los uniformes nuevos", texto: "Pregunta a tu supervisora cuándo recoger el tuyo.", importante: false, creado: instante("2027-01-11", 600), leidos: ["D001", "D002", "D003", "D004", YO, "D006"] },
   ];
+  EMPLEADOS.forEach(({ id }, i) => {
+    const t = instante("2027-01-04", 420 + i * 6);
+    e.accesos[id] = i < 6 ? { celulares: [{ nombre: i % 3 ? "Android, Chrome" : "iPhone, Safari", desde: t }], documentos: t } : { celulares: [] };
+  });
+  e.accesos.D007.invitacion = { codigo: "418205", vence: instante(HOY, 1200) };
   e.sig = 100;
   return e;
 }
 
 /* ---------- Almacén ---------- */
 
-const CLAVE = "xayac-prototipo-3";
+const CLAVE = "xayac-prototipo-4";
 const SEMILLA = inicial();
 let actual = SEMILLA;
 let leido = false;
@@ -306,6 +315,30 @@ export const publicarAviso = (titulo: string, texto: string, importante: boolean
 });
 export const retirarAviso = (id: number) => cambiar((e) => { const a = e.avisos.find((x) => x.id === id); if (a) a.retirado = true; });
 
+export const celularActivo = (a: Acceso) => a.celulares.find((c) => !c.hasta);
+export const invitacionVigente = (e: Estado, emp: string) => { const i = e.accesos[emp].invitacion; return i && i.vence > e.ahora ? i : undefined; };
+
+function nuevaInvitacion(e: Estado, emp: string) {
+  // En la app real el código lo genera el servidor, al azar.
+  e.accesos[emp].invitacion = { codigo: String(100000 + ((e.sig++ * 7919 + e.ahora * 31) % 900000)), vence: e.ahora + DIA };
+}
+/** Código de un solo uso, por 24 h. El celular anterior sigue sirviendo hasta que se liga el nuevo. */
+export const invitar = (emp: string) => cambiar((e) => nuevaInvitacion(e, emp));
+/** Por robo o pérdida: ese celular deja de poder checar de inmediato. */
+export const quitarCelular = (emp: string) => cambiar((e) => {
+  const c = celularActivo(e.accesos[emp]);
+  if (c) c.hasta = e.ahora;
+  if (emp === YO) e.ingreso = true;
+});
+/** El trabajador terminó su primer ingreso: queda un solo celular activo. */
+export const ligarCelular = (emp: string) => cambiar((e) => {
+  const a = e.accesos[emp], previo = celularActivo(a);
+  if (previo) previo.hasta = e.ahora;
+  a.celulares.push({ nombre: "Android, Chrome", desde: e.ahora });
+  a.documentos = e.ahora;
+  delete a.invitacion;
+});
+
 /* ---------- Controles de la prueba ---------- */
 
 export function avanzar(min: number) {
@@ -326,6 +359,8 @@ export function avanzar(min: number) {
 export const irAManana = () => avanzar(DIA - minDe(leer().ahora) + 7 * 60 + 55);
 export const ponerUbicacion = (u: Estado["ubicacion"]) => cambiar((e) => { e.ubicacion = u; });
 export const ponerInternet = (si: boolean) => cambiar((e) => { e.internet = si; if (si) e.marcas.forEach((m) => { delete m.sinEnviar; }); });
+/** Muestra u oculta el primer ingreso; si RH no ha mandado un código, crea uno para poder verlo. */
+export const verIngreso = (si: boolean) => cambiar((e) => { e.ingreso = si; if (si && !invitacionVigente(e, YO)) nuevaInvitacion(e, YO); });
 export const reiniciar = () => cambiar((e) => { Object.assign(e, inicial()); });
 
 export { semanaDe };

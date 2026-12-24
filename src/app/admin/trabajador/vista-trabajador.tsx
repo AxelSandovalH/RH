@@ -2,10 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Bell, CalendarClock, CalendarDays, Clock, FlaskConical, UserRound, X } from "lucide-react";
-import { YO, useTienda, verNotificaciones, type Destino } from "@/lib/prototipo/tienda";
+import { YO, useTienda, verIngreso, verNotificaciones, type Destino } from "@/lib/prototipo/tienda";
 import { Avisos } from "./avisos";
 import { Controles } from "./controles";
 import { DetalleDia, Historial } from "./historial";
+import { PrimerIngreso } from "./primer-ingreso";
 import { Horario } from "./horario";
 import { Hoy } from "./hoy";
 import { MisDatos } from "./mis-datos";
@@ -30,7 +31,7 @@ export function VistaTrabajador({ salida }: { salida?: React.ReactNode }) {
   const raiz = useRef<HTMLDivElement>(null);
   useEffect(() => {
     raiz.current?.parentElement?.scrollTo(0, 0);
-  }, [pantalla]);
+  }, [pantalla, e.ingreso]);
 
   const mias = e.notificaciones.filter((n) => n.emp === YO && !n.vista);
   const nueva = mias.at(-1);
@@ -45,18 +46,19 @@ export function VistaTrabajador({ salida }: { salida?: React.ReactNode }) {
         <img src="/brand/xayac-logo-horizontal-blanco.svg" alt="Xayac" className="mr-auto h-5 w-auto" />
         {salida}
         {salida && <button type="button" onClick={() => setControles(true)} aria-label="Controles de prueba" className="flex size-11 cursor-pointer items-center justify-center text-amber-300 md:hidden"><FlaskConical size={22} aria-hidden /></button>}
-        <button type="button" onClick={() => setPantalla("avisos")} aria-label={`Avisos, ${sinLeer} sin leer`} className="relative -mr-2 flex size-11 cursor-pointer items-center justify-center">
+        {!e.ingreso && <button type="button" onClick={() => setPantalla("avisos")} aria-label={`Avisos, ${sinLeer} sin leer`} className="relative -mr-2 flex size-11 cursor-pointer items-center justify-center">
           <Bell size={24} aria-hidden />
           {sinLeer > 0 && <span aria-hidden className="absolute top-0.5 right-0 flex h-5 min-w-5 items-center justify-center rounded-full bg-sky-300 px-1 text-xs font-semibold text-neutral-950">{sinLeer}</span>}
-        </button>
+        </button>}
       </header>
 
+      {e.ingreso ? <PrimerIngreso e={e} terminar={() => { verIngreso(false); setPantalla("hoy"); }} /> : (<>
       <div className="flex flex-col gap-5 px-4 pt-4 pb-32">
         {pantalla === "hoy" && <Hoy e={e} ir={setPantalla} />}
         {pantalla === "historial" && <Historial e={e} ir={setPantalla} />}
         {pantalla === "horario" && <Horario e={e} />}
         {pantalla === "avisos" && <Avisos e={e} ir={setPantalla} />}
-        {pantalla === "datos" && <MisDatos />}
+        {pantalla === "datos" && <MisDatos e={e} />}
         {pantalla.startsWith("dia:") && <DetalleDia key={pantalla} e={e} fecha={pantalla.slice(4)} ir={setPantalla} />}
       </div>
 
@@ -80,8 +82,9 @@ export function VistaTrabajador({ salida }: { salida?: React.ReactNode }) {
           ))}
         </div>
       </nav>
+      </>)}
 
-      {controles && <Hoja titulo="Prueba" cerrar={() => setControles(false)}><Controles /></Hoja>}
+      {controles && <Hoja titulo="Prueba" cerrar={() => setControles(false)}><Controles alUsar={() => setControles(false)} /></Hoja>}
     </div>
   );
 }
