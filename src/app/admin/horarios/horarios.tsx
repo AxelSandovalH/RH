@@ -33,6 +33,12 @@ export function Horarios() {
   const area = e.areas.find((a) => a.id === ver);
   return (
     <>
+      {ver === "areas" && activos(e).length < 200 && (
+        <section className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-amber-300/50 p-4 text-sm">
+          <p><strong className="font-semibold">Prueba con una empresa grande.</strong> <span className="text-neutral-400">Agrega gente inventada hasta llegar a 300. Se quita con Empezar de cero, en Trabajador.</span></p>
+          <button type="button" onClick={() => { llenarEmpresa(300); setVer("*"); }} className={BOTON}>Llenar con 300 trabajadores</button>
+        </section>
+      )}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <CambiarSemana e={e} lunes={lunes} cambiar={setLunes} />
         <label className="flex items-center gap-2 text-sm text-neutral-400">Ver
@@ -88,12 +94,6 @@ export function Horarios() {
               <p className="mt-2 text-neutral-400">El encargado se nombra en su ficha de empleado.</p>
             </section>
           </div>
-          {activos(e).length < 200 && (
-            <section className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-amber-300/50 p-4 text-sm">
-              <p><strong className="font-semibold">Prueba con una empresa grande.</strong> <span className="text-neutral-400">Agrega gente inventada hasta llegar a 300. Se quita con Empezar de cero, en Trabajador.</span></p>
-              <button type="button" onClick={() => llenarEmpresa(300)} className={BOTON}>Llenar con 300 trabajadores</button>
-            </section>
-          )}
         </>
       )}
     </>
