@@ -75,12 +75,12 @@ export function MenuLateral({ pie, modulos = null }: { pie: React.ReactNode; mod
       </aside>
 
       {/* Celular */}
-      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-white/10 bg-[#070707]/85 px-4 py-3 backdrop-blur md:hidden">
+      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-white/10 bg-[#070707]/85 px-4 py-2 backdrop-blur md:hidden">
+        <button onClick={() => setAbierto(true)} aria-label="Abrir menú" className="-ml-2 flex size-12 items-center justify-center">
+          <Menu size={32} />
+        </button>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/brand/xayac-logo-horizontal-blanco.svg" alt="Xayac" className="h-4 w-auto" />
-        <button onClick={() => setAbierto(true)} aria-label="Abrir menú">
-          <Menu />
-        </button>
       </header>
       {abierto && (
         <div className="fixed inset-0 z-30 bg-black/70 md:hidden" onClick={() => setAbierto(false)}>
