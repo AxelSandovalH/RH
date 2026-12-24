@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Plus, X } from "lucide-react";
 import { activos, areaDe, empleadoDe, tramosDe, type Estado, type Tramo } from "@/lib/prototipo/tienda";
-import { corto, crearTurno, encima, equipoDe, semanaEnCurso, type Quien } from "@/lib/prototipo/horarios";
+import { corto, crearTurno, encima, equipoDe, huecos, semanaEnCurso, type Quien } from "@/lib/prototipo/horarios";
 import { DIA, deCampo, diaCorto, fechaDe, hora, numDia, plano, semanaDe } from "@/lib/prototipo/tiempo";
 import { BOTON, CAMPO, VERDE } from "./estilos";
 
@@ -31,6 +31,9 @@ export function EditorTurno({ e, area, lunes, emp, dia, quien, celular, cerrar, 
   const alternar = <T,>(lista: T[], v: T) => (lista.includes(v) ? lista.filter((y) => y !== v) : [...lista, v]);
   const puestos = [...new Set([...equipoDe(e, x.area), ...activos(e)].map((y) => y.puesto))].filter((p) => p !== x.puesto && !/^Encargad|^Supervisora/.test(p));
   const conFuncion = bloques?.find((b) => b.funcion?.trim())?.funcion?.trim(), apoya = delDia(false), equipo = equipoDe(e, area).filter((y) => y.id !== emp);
+  // Dónde hace falta gente en su área, para decidir qué turno darle.
+  const faltan = huecos(e, x.area, lunes);
+  const faltaEn = (t: { ini: number; fin: number }) => dias.filter((i) => faltan.some((h) => h.i === i && h.t.ini === t.ini && h.t.fin === t.fin)).sort().map((i) => diaCorto(fechas[i]).toLowerCase());
   const listo = dias.length > 0 && bloques !== null && bloques.every((b) => b.funcion === undefined || b.funcion.trim());
 
   return (
@@ -62,7 +65,7 @@ export function EditorTurno({ e, area, lunes, emp, dia, quien, celular, cerrar, 
                 <div className="grid grid-cols-2 gap-2">
                   {lista.filter((t) => !resto.some((r) => encima(r, t))).map((t) => {
                     const si = b?.ini === t.ini && b.fin === t.fin;
-                    return <button key={`${t.ini}-${t.fin}`} type="button" aria-pressed={si} onClick={() => poner(i, t)} className={`${OPCION} ${marcada(si)}`}><span className="flex-1">{rango(t)}</span>{si && <Check size={16} aria-hidden className="shrink-0 text-emerald-400" />}</button>;
+                    return <button key={`${t.ini}-${t.fin}`} type="button" aria-pressed={si} onClick={() => poner(i, t)} className={`${OPCION} ${marcada(si)}`}><span className="flex-1">{rango(t)}{faltaEn(t).length > 0 && <span className="block text-xs font-normal text-neutral-400">Falta gente: {faltaEn(t).join(", ")}</span>}</span>{si && <Check size={16} aria-hidden className="shrink-0 text-emerald-400" />}</button>;
                   })}
                   {i === 0 && <button type="button" aria-pressed={bloques?.length === 0} onClick={() => { setBloques([]); setSegundo(false); setCreando(null); }} className={`${OPCION} ${marcada(bloques?.length === 0)}`}><span className="flex-1">Descansa</span>{bloques?.length === 0 && <Check size={16} aria-hidden className="shrink-0 text-emerald-400" />}</button>}
                   <button type="button" onClick={() => setCreando(creando === i ? null : i)} className={`${OPCION} border-dashed border-white/25 text-neutral-300 hover:bg-white/5`}><Plus size={16} aria-hidden /> Otro horario</button>

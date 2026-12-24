@@ -573,11 +573,27 @@ export const ponerInternet = (si: boolean) => cambiar((e) => { e.internet = si; 
 export const verIngreso = (si: boolean) => cambiar((e) => { e.ingreso = si; if (si && !invitacionVigente(e, e.yo)) nuevaInvitacion(e, e.yo); });
 /** Cambia de trabajador; si no tiene celular ligado, empieza por el primer ingreso. */
 export const verComo = (emp: string) => cambiar((e) => { e.yo = emp; e.ingreso = !celularActivo(e.accesos[emp]); });
+const NOMBRES = ["Alma", "Benito", "Clara", "David", "Elsa", "Félix", "Gloria", "Iván", "Jimena", "Kevin", "Lucía", "Mario", "Nadia", "Oscar", "Paula", "Ramiro", "Silvia", "Teo", "Vera", "Yair"];
+const APELLIDOS = ["Aguilar", "Bravo", "Cárdenas", "Duarte", "Escobar", "Flores", "Garza", "Herrera", "Juárez", "Lozano", "Medina", "Navarro", "Ortega", "Ponce", "Quiroz", "Rangel"];
+/** Da de alta a una persona inventada, sin turnos, para probar cómo se acomoda. Devuelve su número y su área. */
+export function agregarUno(area?: string) {
+  let nuevo = { id: "", area: "" };
+  cambiar((e) => {
+    const k = e.empleados.length, donde = area ?? e.areas[k % e.areas.length].id, puestos = activos(e).filter((x) => x.area === donde && !x.encargado).map((x) => x.puesto);
+    const id = siguienteNumero(e), libre = Array.from({ length: 320 }, (_, i) => `${NOMBRES[(k * 7 + i) % 20]} ${APELLIDOS[(k * 5 + i + Math.floor(i / 80)) % 16]}`).find((y) => !e.empleados.some((x) => x.nombre === y)) ?? `Persona ${id}`;
+    e.empleados.push({ id, nombre: libre, puesto: puestos[k % (puestos.length || 1)] ?? "Auxiliar", area: donde, servicio: "", cliente: "", rostro: false, tallas: SIN_TALLAS, curp: "[CURP de ejemplo]", telefono: "", lugar: LUGARES[0], ingreso: fechaDe(e.ahora), relleno: true });
+    e.accesos[id] = { celulares: [{ nombre: "Android, Chrome", desde: e.ahora }], documentos: e.ahora };
+    e.pedidos[id] = [];
+    e.horarios[id] = {};
+    anotar(e, id, "RH", "Dio de alta a la persona");
+    nuevo = { id, area: donde };
+  });
+  return nuevo;
+}
+
 /** Llena la empresa de ejemplo hasta tener `total` personas, repartidas en más áreas, para probarla en grande. */
 export const llenarEmpresa = (total = 300) => cambiar((e) => {
   const bases = ["cortes", "postres", "desayunos", "comisariato"], sedes = ["Norte", "Sur", "Centro"], copia = <T,>(x: T): T => structuredClone(x);
-  const nombres = ["Alma", "Benito", "Clara", "David", "Elsa", "Félix", "Gloria", "Iván", "Jimena", "Kevin", "Lucía", "Mario", "Nadia", "Oscar", "Paula", "Ramiro", "Silvia", "Teo", "Vera", "Yair"];
-  const apellidos = ["Aguilar", "Bravo", "Cárdenas", "Duarte", "Escobar", "Flores", "Garza", "Herrera", "Juárez", "Lozano", "Medina", "Navarro", "Ortega", "Ponce", "Quiroz", "Rangel"];
   const nuevas = sedes.flatMap((s) => bases.map((b) => ({ id: `${b}-${s.toLowerCase()}`, nombre: `${areaDe(e, b)} ${s}`, base: b }))).filter((a) => !e.areas.some((x) => x.id === a.id));
   if (!nuevas.length) return;
   nuevas.forEach(({ id, nombre, base }) => { e.areas.push({ id, nombre }); e.cobertura[id] = Object.fromEntries(Object.entries(e.cobertura[base] ?? {}).map(([t, dias]) => [t, dias.map((n) => n * 4)])); });
@@ -585,7 +601,7 @@ export const llenarEmpresa = (total = 300) => cambiar((e) => {
   for (let k = 0; k < cuantos; k++) {
     const area = nuevas[k % nuevas.length], ronda = Math.floor(k / nuevas.length), modelos = RESTAURANTE.map(([a], i) => ({ a, id: INICIALES[i + 8][0] })).filter((x) => x.a === area.base);
     const de = modelos[ronda % modelos.length].id, m = empleadoDe(e, de), id = `D${String(desde + k).padStart(3, "0")}`, jefe = ronda === 0;
-    e.empleados.push({ ...copia(m), id, nombre: `${nombres[k % 20]} ${apellidos[(k + Math.floor(k / 80)) % 16]}`, puesto: jefe || !m.encargado ? m.puesto : "Auxiliar", encargado: jefe || undefined, area: area.id, baja: undefined, relleno: true });
+    e.empleados.push({ ...copia(m), id, nombre: `${NOMBRES[k % 20]} ${APELLIDOS[(k + Math.floor(k / 80)) % 16]}`, puesto: jefe || !m.encargado ? m.puesto : "Auxiliar", encargado: jefe || undefined, area: area.id, baja: undefined, relleno: true });
     e.accesos[id] = { ...copia(e.accesos[de]), invitacion: undefined };
     e.pedidos[id] = [];
     e.horarios[id] = Object.fromEntries(["2027-01-04", "2027-01-11"].map((l) => [l, { dias: (SEMILLA.horarios[de][l].dias ?? []).map((t) => hacerTurno(tramosDe(t).map((b) => ({ ...b, area: area.id })), LUGARES[0])), actualizado: SEMILLA.horarios[de][l].actualizado }]));

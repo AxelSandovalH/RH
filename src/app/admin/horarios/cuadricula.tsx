@@ -44,6 +44,7 @@ export function Cuadricula({ e, area, lunes, quien, compacto: celular }: { e: Es
   const esPincel = (b: { ini: number; fin: number }) => llenando && !!pincel && b.ini === pincel.ini && b.fin === pincel.fin;
   const tiene = (x: Empleado, i: number) => tramosDe(semanaEnCurso(e, x.id, lunes)[i]).some((b) => (b.area ?? x.area) === x.area && esPincel(b));
   const estado = estadoArea(e, area, lunes), vacia = !pasada && equipo.length > 0 && equipo.every((x) => !semanaEnCurso(e, x.id, lunes).some(Boolean));
+  const porAcomodar = equipo.filter((x) => !semanaEnCurso(e, x.id, lunes).some(Boolean));
   const hayPrevia = equipo.some((x) => semanaEnCurso(e, x.id, sumaDias(lunes, -7)).some(Boolean));
   const recordar = () => setFotos((f) => [...f.slice(-19), fotoDe(e, equipo.map((x) => x.id), lunes)]);
   const conFoto = (texto: string, hacer: () => void) => { recordar(); hacer(); setPanel(""); setAviso({ texto }); };
@@ -187,6 +188,16 @@ export function Cuadricula({ e, area, lunes, quien, compacto: celular }: { e: Es
             {hayPrevia && <button type="button" onClick={() => conFoto("Se copió la semana anterior.", () => copiarSemana(area, lunes))} className={VERDE}>Copiar semana anterior</button>}
             {plantillas.map((p) => <button key={p.id} type="button" onClick={() => conFoto(`Se usó ${p.nombre}.`, () => usarPlantilla(p.id, lunes))} className={BOTON}>Usar {p.nombre}</button>)}
           </div>}
+        </section>
+      )}
+      {!pasada && !vacia && porAcomodar.length > 0 && (
+        <section aria-label="Por acomodar" className="rounded-2xl border border-white/15 bg-white/[0.04] p-4">
+          <h3 className="font-semibold">{porAcomodar.length === 1 ? "1 persona sin turno esta semana" : `${porAcomodar.length} personas sin turno esta semana`}</h3>
+          <p className="mt-0.5 text-sm text-neutral-400">Tócala para acomodarla. Te decimos en qué turnos falta gente.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {porAcomodar.slice(0, 8).map((x) => <button key={x.id} type="button" onClick={() => setEditar({ emp: x.id, dia: null })} className={`${BOTON} flex items-center gap-2 text-left`}><Plus size={16} aria-hidden className="shrink-0 text-emerald-400" /><span><span className="font-medium">{x.nombre}</span> <span className="text-neutral-400">{area ? x.puesto : `${x.puesto}, ${areaDe(e, x.area)}`}</span></span></button>)}
+            {porAcomodar.length > 8 && <span className="flex min-h-11 items-center text-sm text-neutral-400">y {porAcomodar.length - 8} más</span>}
+          </div>
         </section>
       )}
       {pasada && <p className="text-sm text-neutral-400">Semana pasada: solo se puede consultar.</p>}

@@ -3,13 +3,13 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Etiqueta } from "@/components/ui";
-import { activos, llenarEmpresa, useTienda, type Estado } from "@/lib/prototipo/tienda";
+import { activos, agregarUno, llenarEmpresa, useTienda, type Estado } from "@/lib/prototipo/tienda";
 import { crearArea, equipoDe, estadoArea, huecos, ponerVistoBueno, regresarArea, revisar } from "@/lib/prototipo/horarios";
 import { fechaDe, lunesDe, plano, rangoSemana, sumaDias } from "@/lib/prototipo/tiempo";
 import { Cuadricula } from "./cuadricula";
 import { BOTON, VERDE } from "./estilos";
 
-const ESTADO = { publicado: ["Publicado", "verde"], cambios: ["Cambios sin publicar", "ambar"], revision: ["Por aprobar", "ambar"], vacio: ["Sin hacer", "gris"] };
+const ESTADO = { publicado: ["Publicado", "verde"], cambios: ["Cambios sin publicar", "ambar"], revision: ["Por aprobar", "ambar"], incompleto: ["Falta acomodar gente", "ambar"], vacio: ["Sin hacer", "gris"] };
 
 export function CambiarSemana({ e, lunes, cambiar }: { e: Estado; lunes: string; cambiar: (l: string) => void }) {
   const actual = lunesDe(fechaDe(e.ahora));
@@ -33,12 +33,13 @@ export function Horarios() {
   const area = e.areas.find((a) => a.id === ver);
   return (
     <>
-      {ver === "areas" && activos(e).length < 200 && (
-        <section className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-amber-300/50 p-4 text-sm">
-          <p><strong className="font-semibold">Prueba con una empresa grande.</strong> <span className="text-neutral-400">Agrega gente inventada hasta llegar a 300. Se quita con Empezar de cero, en Trabajador.</span></p>
-          <button type="button" onClick={() => { llenarEmpresa(300); setVer("*"); }} className={BOTON}>Llenar con 300 trabajadores</button>
-        </section>
-      )}
+      <section aria-label="Controles de prueba" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-amber-300/50 p-4 text-sm">
+        <p><strong className="font-semibold">Para probar.</strong> <span className="text-neutral-400">Agrega gente inventada y acomódala. Se quita con Empezar de cero, en Trabajador.</span></p>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => { const n = agregarUno(area?.id); if (ver === "areas") setVer(n.area); }} className={BOTON}>Agregar un trabajador</button>
+          {activos(e).length < 200 && <button type="button" onClick={() => { llenarEmpresa(300); setVer("*"); }} className={BOTON}>Llenar con 300</button>}
+        </div>
+      </section>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <CambiarSemana e={e} lunes={lunes} cambiar={setLunes} />
         <label className="flex items-center gap-2 text-sm text-neutral-400">Ver

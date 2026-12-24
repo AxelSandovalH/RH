@@ -132,11 +132,12 @@ export function revisar(e: Estado, area: string | null, lunes: string) {
   return r;
 }
 
-export function estadoArea(e: Estado, area: string | null, lunes: string): "publicado" | "cambios" | "revision" | "vacio" {
+export function estadoArea(e: Estado, area: string | null, lunes: string): "publicado" | "cambios" | "revision" | "incompleto" | "vacio" {
   const equipo = equipoDe(e, area);
   if (e.porAprobar.some((p) => p.area === area && p.lunes === lunes)) return "revision";
   if (equipo.some((x) => e.horarios[x.id]?.[lunes]?.borrador)) return "cambios";
-  return equipo.length > 0 && equipo.every((x) => e.horarios[x.id]?.[lunes]?.dias) ? "publicado" : "vacio";
+  const con = equipo.filter((x) => e.horarios[x.id]?.[lunes]?.dias).length;
+  return !con ? "vacio" : con === equipo.length ? "publicado" : "incompleto"; // incompleto: entró alguien después de publicar
 }
 
 /** Publica lo pendiente del área y avisa a cada persona. Con visto bueno activado, el encargado sólo lo manda a RH. */
