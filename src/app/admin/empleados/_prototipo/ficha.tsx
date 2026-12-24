@@ -6,24 +6,25 @@ import { Etiqueta, Tarjeta, Titulo } from "@/components/ui";
 import { leerArchivo } from "@/lib/prototipo/archivos";
 import { descargar } from "@/lib/prototipo/descargar";
 import { pdfHistorial } from "@/lib/prototipo/reporte";
-import { INICIO_REGISTROS, TIPOS_DOC, anotarDescarga, celularActivo, docDe, editarEmpleado, empleadoDe, esNocturno, invitacionVigente, invitar, pedirDocumento, resumenDia, subirDocumento, type Estado, type TipoDoc } from "@/lib/prototipo/tienda";
+import { INICIO_REGISTROS, TIPOS_DOC, anotarDescarga, celularActivo, darDeBaja, docDe, reactivar, editarEmpleado, empleadoDe, esNocturno, invitacionVigente, invitar, pedirDocumento, resumenDia, subirDocumento, type Estado, type Tallas, type TipoDoc } from "@/lib/prototipo/tienda";
 import { diaCorto, diasEntre, duracion, fechaCorta, fechaDe, hora, lunesDe, momento, numDia, rangoSemana, semanaDe, sumaDias } from "@/lib/prototipo/tiempo";
-import { BORDE, Codigo, VERDE } from "../celulares/celulares";
-import { ESTADO_DIA } from "../trabajador/piezas";
-import { CamposEmpleado } from "./alta";
-import { pendientesDe } from "./personal";
+import { BORDE, Codigo, VERDE } from "../../celulares/celulares";
+import { ESTADO_DIA } from "../../trabajador/piezas";
+import { CAMPO, CamposEmpleado } from "./alta";
+import { pendientesDe } from "./lista";
 import { VerDocumento } from "./ver-documento";
 
 const PESTANAS = ["Resumen", "Asistencia", "Expediente"] as const;
 
 export function Ficha({ e, emp, volver }: { e: Estado; emp: string; volver: () => void }) {
-  const x = empleadoDe(e, emp), p = pendientesDe(e, x);
+  const x = empleadoDe(e, emp), p = x.baja ? [] : pendientesDe(e, x);
   const [ver, setVer] = useState<(typeof PESTANAS)[number]>("Resumen");
   return (
     <>
-      <button type="button" onClick={volver} className="mb-3 flex min-h-11 cursor-pointer items-center gap-2 text-sm text-neutral-300"><ChevronLeft size={18} aria-hidden /> Personal</button>
-      <Titulo descripcion={`${x.puesto}, número ${x.id}`}>{x.nombre}</Titulo>
+      <button type="button" onClick={volver} className="mb-3 flex min-h-11 cursor-pointer items-center gap-2 text-sm text-neutral-300"><ChevronLeft size={18} aria-hidden /> Empleados</button>
+      <Titulo descripcion={[x.id, x.puesto, x.servicio].filter(Boolean).join(" · ")}>{x.nombre}</Titulo>
       {p.length > 0 && <div className="-mt-4 mb-6 flex flex-wrap gap-2">{p.map((t) => <Etiqueta key={t} color={t === "Sin celular" || t === "Sin horario" ? "rojo" : "ambar"}>{t}</Etiqueta>)}</div>}
+      {x.baja && <p className="mb-5 rounded-xl border border-white/15 bg-white/[0.04] p-4 text-sm">Causó baja el {fechaCorta(x.baja)} {x.baja.slice(0, 4)}. Ya no puede checar; su historial y expediente se conservan.</p>}
       <div className="mb-5 flex gap-1 border-b border-white/10">
         {PESTANAS.map((t) => <button key={t} type="button" aria-pressed={ver === t} onClick={() => setVer(t)} className={`min-h-11 cursor-pointer border-b-2 px-4 text-sm ${ver === t ? "border-emerald-400 font-semibold text-emerald-400" : "border-transparent text-neutral-400"}`}>{t}</button>)}
       </div>
@@ -39,7 +40,7 @@ function Resumen({ e, emp }: { e: Estado; emp: string }) {
   const [borrador, setBorrador] = useState<typeof x | null>(null);
   const [verCodigo, setVerCodigo] = useState(false);
   const lunes = lunesDe(fechaDe(e.ahora)), semana = [lunes, sumaDias(lunes, 7)].find((l) => e.horarios[emp][l]?.dias?.some(Boolean));
-  const datos = [["CURP", x.curp || "Sin registrar"], ["Teléfono", x.telefono || "Sin registrar"], ["Lugar", x.lugar], ["Ingreso", `${fechaCorta(x.ingreso)} ${x.ingreso.slice(0, 4)}`]];
+  const datos = [["CURP", x.curp || "Sin registrar"], ["Teléfono", x.telefono || "Sin registrar"], ["Servicio", x.servicio || "Sin registrar"], ["Cliente o punto", x.cliente || "Sin registrar"], ["Lugar", x.lugar], ["Ingreso", `${fechaCorta(x.ingreso)} ${x.ingreso.slice(0, 4)}`]];
   return (
     <div className="grid items-start gap-4 xl:grid-cols-2">
       <Tarjeta>
@@ -49,7 +50,7 @@ function Resumen({ e, emp }: { e: Estado; emp: string }) {
             <CamposEmpleado x={borrador} cambiar={setBorrador} fijo />
             <div className="mt-4 flex gap-2"><button type="submit" disabled={!borrador.nombre.trim() || !borrador.puesto.trim()} className={`${VERDE} disabled:opacity-40`}>Guardar</button><button type="button" onClick={() => setBorrador(null)} className={BORDE}>Cancelar</button></div>
           </form>
-        ) : <dl className="flex flex-col gap-2 text-sm">{datos.map(([q, v]) => <div key={q} className="flex gap-3"><dt className="w-24 shrink-0 text-neutral-400">{q}</dt><dd className="min-w-0 break-words">{v}</dd></div>)}</dl>}
+        ) : <dl className="flex flex-col gap-2 text-sm">{datos.map(([q, v]) => <div key={q} className="flex gap-3"><dt className="w-32 shrink-0 text-neutral-400">{q}</dt><dd className="min-w-0 break-words">{v}</dd></div>)}</dl>}
       </Tarjeta>
       <Tarjeta>
         <h2 className="mb-3 flex min-h-11 items-center text-lg font-semibold">Horario</h2>
@@ -58,13 +59,51 @@ function Resumen({ e, emp }: { e: Estado; emp: string }) {
             <ul className="flex flex-col gap-1.5 text-sm">{semanaDe(semana).map((f, i) => { const t = e.horarios[emp][semana].dias![i]; return <li key={f} className="flex gap-3"><span className="w-16 shrink-0 text-neutral-400">{diaCorto(f)} {numDia(f)}</span><span>{t ? `${hora(t.ini)} a ${hora(t.fin)}${esNocturno(t) ? ", nocturno" : ""}` : "Descansa"}</span></li>; })}</ul></>
         ) : <p className="text-sm text-neutral-400">Aún no tiene. Créalo en el módulo Horarios.</p>}
       </Tarjeta>
-      <Tarjeta className="xl:col-span-2">
+      <TarjetaTallas e={e} emp={emp} />
+      <Tarjeta>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><h2 className="text-lg font-semibold">Celular</h2><p className="text-sm text-neutral-400">{celular ? `${celular.nombre}, ligado el ${momento(celular.desde)}` : "Todavía no liga ninguno"}</p></div>
-          {!celular && <button type="button" onClick={() => { if (!codigo) invitar(emp); setVerCodigo(!verCodigo); }} className={VERDE}>{verCodigo ? "Ocultar código" : codigo ? "Ver código" : "Crear código"}</button>}
+          {!celular && !x.baja && <button type="button" onClick={() => { if (!codigo) invitar(emp); setVerCodigo(!verCodigo); }} className={VERDE}>{verCodigo ? "Ocultar código" : codigo ? "Ver código" : "Crear código"}</button>}
         </div>
         {verCodigo && codigo && !celular && <Codigo emp={emp} codigo={codigo.codigo} vence={codigo.vence} cambio={false} />}
+        <div className="mt-5 flex items-start justify-between gap-3 border-t border-white/10 pt-5">
+          <div><h2 className="text-lg font-semibold">Rostro</h2><p className="text-sm text-neutral-400">Solo hace falta si va a checar en un kiosko. Se captura en Registrar rostros.</p></div>
+          <Etiqueta color={x.rostro ? "verde" : "gris"}>{x.rostro ? "Registrado" : "Sin registrar"}</Etiqueta>
+        </div>
       </Tarjeta>
+      <Baja e={e} emp={emp} />
+    </div>
+  );
+}
+
+const TALLAS: [keyof Tallas, string][] = [["camisa", "Camisa"], ["polo", "Polo"], ["pantalon", "Pantalón"], ["calzado", "Calzado"], ["chaleco", "Chaleco"], ["casco", "Casco"]];
+
+function TarjetaTallas({ e, emp }: { e: Estado; emp: string }) {
+  const x = empleadoDe(e, emp);
+  const [t, setT] = useState<Tallas | null>(null);
+  return (
+    <Tarjeta>
+      <div className="mb-3 flex min-h-11 items-center justify-between"><h2 className="text-lg font-semibold">Tallas</h2>{!t && <button type="button" onClick={() => setT(x.tallas)} className="min-h-11 cursor-pointer text-sm text-emerald-400">Editar tallas</button>}</div>
+      {t ? (
+        <form onSubmit={(ev) => { ev.preventDefault(); editarEmpleado({ ...x, tallas: t }); setT(null); }}>
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">{TALLAS.map(([k, n]) => <label key={k} className="flex flex-col gap-1 text-sm text-neutral-300">{n}<input value={t[k]} maxLength={6} onChange={(ev) => setT({ ...t, [k]: ev.target.value.toUpperCase() })} className={CAMPO} /></label>)}</div>
+          <div className="mt-4 flex gap-2"><button type="submit" className={VERDE}>Guardar</button><button type="button" onClick={() => setT(null)} className={BORDE}>Cancelar</button></div>
+        </form>
+      ) : <dl className="grid grid-cols-3 gap-4">{TALLAS.map(([k, n]) => <div key={k}><dt className="text-sm text-neutral-400">{n}</dt><dd className="font-semibold">{x.tallas[k] || <span className="font-normal text-neutral-500">Sin talla</span>}</dd></div>)}</dl>}
+    </Tarjeta>
+  );
+}
+
+function Baja({ e, emp }: { e: Estado; emp: string }) {
+  const x = empleadoDe(e, emp);
+  const [seguro, setSeguro] = useState(false);
+  if (x.baja) return <button type="button" onClick={() => reactivar(emp)} className={`${BORDE} justify-self-start`}>Reactivar</button>;
+  if (!seguro) return <button type="button" onClick={() => setSeguro(true)} className="min-h-11 cursor-pointer justify-self-start px-1 text-sm text-red-400">Dar de baja</button>;
+  return (
+    <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-red-400/40 bg-red-500/10 p-4 text-sm xl:col-span-2">
+      <p className="min-w-60 flex-1">{x.nombre} ya no podrá checar y saldrá de Horarios, Celulares y Avisos. Su historial y expediente se conservan.</p>
+      <button type="button" onClick={() => { darDeBaja(emp); setSeguro(false); }} className="min-h-11 cursor-pointer rounded-lg bg-red-400 px-4 font-semibold text-neutral-950">Sí, dar de baja</button>
+      <button type="button" onClick={() => setSeguro(false)} className={BORDE}>Cancelar</button>
     </div>
   );
 }

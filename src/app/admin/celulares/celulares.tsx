@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Etiqueta } from "@/components/ui";
-import { celularActivo, invitacionVigente, invitar, nombreDe, quitarCelular, useTienda, type Estado } from "@/lib/prototipo/tienda";
+import { activos, celularActivo, invitacionVigente, invitar, nombreDe, quitarCelular, useTienda, type Estado } from "@/lib/prototipo/tienda";
 import { momento } from "@/lib/prototipo/tiempo";
 
 export const BOTON = "min-h-11 cursor-pointer rounded-lg px-4 text-sm";
@@ -13,11 +13,11 @@ export function Celulares() {
   const e = useTienda();
   const [ver, setVer] = useState<"todos" | "faltan">("todos");
   const [abierto, setAbierto] = useState<string | null>(null);
-  const faltan = e.empleados.filter((x) => !celularActivo(e.accesos[x.id])), lista = ver === "faltan" ? faltan : e.empleados;
+  const faltan = activos(e).filter((x) => !celularActivo(e.accesos[x.id])), lista = ver === "faltan" ? faltan : activos(e);
   return (
     <>
       <div className="mb-4 flex gap-2">
-        {([["todos", `Todos (${e.empleados.length})`], ["faltan", `Sin celular (${faltan.length})`]] as const).map(([v, t]) => (
+        {([["todos", `Todos (${activos(e).length})`], ["faltan", `Sin celular (${faltan.length})`]] as const).map(([v, t]) => (
           <button key={v} type="button" aria-pressed={ver === v} onClick={() => setVer(v)} className={`min-h-11 cursor-pointer rounded-lg px-4 text-sm font-medium ${ver === v ? "bg-emerald-400/10 text-emerald-400" : "text-neutral-400 hover:bg-white/5"}`}>{t}</button>
         ))}
       </div>

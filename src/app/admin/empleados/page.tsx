@@ -2,8 +2,11 @@ import { createClient } from "@/lib/supabase/server";
 import { Etiqueta, Tarjeta, Titulo, Vacio } from "@/components/ui";
 import { FormEmpleado } from "./form-empleado";
 import { cambiarEstatus } from "./acciones";
+import { PROTOTIPO } from "@/lib/prototipo/activo";
+import { Lista } from "./_prototipo/lista";
 
 export default async function EmpleadosPage({ searchParams }: { searchParams: Promise<{ q?: string; ver?: string }> }) {
+  if (PROTOTIPO) return <Lista />;
   const { q = "", ver = "activo" } = await searchParams;
   const supabase = await createClient();
 

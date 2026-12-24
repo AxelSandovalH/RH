@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { ChevronLeft } from "lucide-react";
 import { Titulo } from "@/components/ui";
-import { DOCS_PEDIBLES, LUGARES, TIPOS_DOC, TOPE_SEMANAL, darDeAlta, invitacionVigente, minutosTurno, siguienteNumero, type Empleado, type Estado, type TipoDoc, type Turno } from "@/lib/prototipo/tienda";
+import { DOCS_PEDIBLES, LUGARES, SIN_TALLAS, TIPOS_DOC, TOPE_SEMANAL, darDeAlta, invitacionVigente, minutosTurno, siguienteNumero, type Empleado, type Estado, type TipoDoc, type Turno } from "@/lib/prototipo/tienda";
 import { DIA, deCampo, duracion, fechaDe } from "@/lib/prototipo/tiempo";
-import { BORDE, Codigo, VERDE } from "../celulares/celulares";
+import { BORDE, Codigo, VERDE } from "../../celulares/celulares";
 
 export const CAMPO = "min-h-11 w-full rounded-lg border border-white/15 bg-[#111] px-3 text-base text-neutral-100";
 export const curpValida = (c: string) => /^[A-Z][AEIOUX][A-Z]{2}\d{6}[HMX][A-Z]{5}[A-Z0-9]\d$/.test(c);
@@ -16,13 +16,15 @@ const PASOS = ["Datos", "Horario", "Documentos", "Celular"];
 export function CamposEmpleado({ x, cambiar, fijo }: { x: Empleado; cambiar: (x: Empleado) => void; fijo?: boolean }) {
   const campo = (k: keyof Empleado, etiqueta: string, extra: Record<string, unknown> = {}) => (
     <label className="flex flex-col gap-1 text-sm text-neutral-300">{etiqueta}
-      <input value={x[k]} onChange={(ev) => cambiar({ ...x, [k]: k === "curp" ? ev.target.value.toUpperCase().trim() : ev.target.value })} className={CAMPO} {...extra} />
+      <input value={x[k] as string} onChange={(ev) => cambiar({ ...x, [k]: k === "curp" ? ev.target.value.toUpperCase().trim() : ev.target.value })} className={CAMPO} {...extra} />
     </label>
   );
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       {campo("nombre", "Nombre completo", { required: true, autoFocus: !fijo })}
       {campo("puesto", "Puesto", { required: true })}
+      {campo("servicio", "Servicio")}
+      {campo("cliente", "Cliente o punto")}
       {campo("id", "Número de empleado", { required: true, disabled: fijo })}
       {campo("telefono", "Teléfono celular (para mandarle su código)", { type: "tel" })}
       <div>
@@ -39,7 +41,7 @@ export function CamposEmpleado({ x, cambiar, fijo }: { x: Empleado; cambiar: (x:
 
 export function Alta({ e, salir }: { e: Estado; salir: (emp?: string) => void }) {
   const [paso, setPaso] = useState(0);
-  const [x, setX] = useState<Empleado>(() => ({ id: siguienteNumero(e), nombre: "", puesto: "", curp: "", telefono: "", lugar: LUGARES[0], ingreso: fechaDe(e.ahora) }));
+  const [x, setX] = useState<Empleado>(() => ({ id: siguienteNumero(e), nombre: "", puesto: "", servicio: "", cliente: "", tallas: SIN_TALLAS, rostro: false, curp: "", telefono: "", lugar: LUGARES[0], ingreso: fechaDe(e.ahora) }));
   const [dias, setDias] = useState([true, true, true, true, true, false, false]);
   const [horas, setHoras] = useState({ ini: "08:00", fin: "17:00" });
   const [docs, setDocs] = useState<TipoDoc[]>(["curp", "fiscal", "domicilio"]);
@@ -52,8 +54,8 @@ export function Alta({ e, salir }: { e: Estado; salir: (emp?: string) => void })
 
   return (
     <>
-      {paso < 3 && <button type="button" onClick={() => (paso ? setPaso(paso - 1) : salir())} className="mb-3 flex min-h-11 cursor-pointer items-center gap-2 text-sm text-neutral-300"><ChevronLeft size={18} aria-hidden /> {paso ? PASOS[paso - 1] : "Personal"}</button>}
-      <Titulo descripcion={paso === 3 ? "Ya quedó en Horarios, Celulares y Avisos." : "Datos, horario y documentos en una sola vez."}>{paso === 3 ? `${x.nombre} ya está de alta` : "Dar de alta"}</Titulo>
+      {paso < 3 && <button type="button" onClick={() => (paso ? setPaso(paso - 1) : salir())} className="mb-3 flex min-h-11 cursor-pointer items-center gap-2 text-sm text-neutral-300"><ChevronLeft size={18} aria-hidden /> {paso ? PASOS[paso - 1] : "Empleados"}</button>}
+      <Titulo descripcion={paso === 3 ? "Ya quedó en Horarios, Celulares y Avisos." : "Datos, horario y documentos en una sola vez."}>{paso === 3 ? `${x.nombre} ya está de alta` : "Nuevo empleado"}</Titulo>
       <ol className="mb-6 grid max-w-3xl grid-cols-4 gap-2 text-sm">
         {PASOS.map((p, i) => <li key={p} aria-current={i === paso ? "step" : undefined} className={`border-t-4 pt-2 ${i <= paso ? "border-emerald-400" : "border-white/15 text-neutral-500"}`}>{p}</li>)}
       </ol>
@@ -63,7 +65,7 @@ export function Alta({ e, salir }: { e: Estado; salir: (emp?: string) => void })
           <form onSubmit={(ev) => { ev.preventDefault(); if (!repetido) { setX({ ...x, id: x.id.trim(), nombre: x.nombre.trim(), puesto: x.puesto.trim() }); setPaso(1); } }}>
             <CamposEmpleado x={x} cambiar={setX} />
             {repetido && <p role="alert" className="mt-3 text-sm text-red-400">Ese número ya lo tiene {e.empleados.find((y) => y.id === x.id.trim())!.nombre}.</p>}
-            <p className="mt-3 text-sm text-neutral-400">La CURP y el teléfono se pueden agregar después.</p>
+            <p className="mt-3 text-sm text-neutral-400">La CURP, el teléfono y las tallas se pueden agregar después en su ficha.</p>
             <button type="submit" disabled={!x.nombre.trim() || !x.puesto.trim() || !x.id.trim() || repetido} className={`${VERDE} mt-5 disabled:opacity-40`}>Continuar</button>
           </form>
         )}

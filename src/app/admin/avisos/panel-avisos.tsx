@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Etiqueta, Tarjeta, Vacio } from "@/components/ui";
-import { nombreDe, publicarAviso, retirarAviso, useTienda } from "@/lib/prototipo/tienda";
+import { activos, nombreDe, publicarAviso, retirarAviso, useTienda } from "@/lib/prototipo/tienda";
 import { momento } from "@/lib/prototipo/tiempo";
 
 export function PanelAvisos() {
@@ -29,13 +29,13 @@ export function PanelAvisos() {
             <input type="checkbox" checked={importante} onChange={(ev) => setImportante(ev.target.checked)} className="mt-0.5 size-5 accent-emerald-400" />
             <span><span className="block font-medium">Importante</span><span className="text-neutral-400">Sale primero y manda notificación al celular.</span></span>
           </label>
-          <button type="submit" disabled={!titulo.trim() || !texto.trim()} className="min-h-11 cursor-pointer rounded-lg bg-emerald-400 px-5 font-semibold text-neutral-950 hover:bg-emerald-300 disabled:cursor-default disabled:opacity-40">Publicar a {e.empleados.length} personas</button>
+          <button type="submit" disabled={!titulo.trim() || !texto.trim()} className="min-h-11 cursor-pointer rounded-lg bg-emerald-400 px-5 font-semibold text-neutral-950 hover:bg-emerald-300 disabled:cursor-default disabled:opacity-40">Publicar a {activos(e).length} personas</button>
           {listo && <p role="status" className="text-emerald-400">Aviso publicado.</p>}
         </form>
       </Tarjeta>
       <ul className="flex flex-col gap-3">
         {avisos.map((a) => {
-          const faltan = e.empleados.filter((x) => !a.leidos.includes(x.id));
+          const faltan = activos(e).filter((x) => !a.leidos.includes(x.id));
           return (
             <li key={a.id} className={`rounded-2xl border border-white/10 bg-white/[0.03] p-5 ${a.retirado ? "opacity-60" : ""}`}>
               <div className="flex flex-wrap items-center gap-2">
@@ -49,7 +49,7 @@ export function PanelAvisos() {
                 {!a.retirado && <button type="button" onClick={() => retirarAviso(a.id)} className="min-h-11 cursor-pointer hover:text-white">Retirar</button>}
               </div>
               <details className="border-t border-white/10 pt-3 text-sm">
-                <summary className="cursor-pointer">Enterados: {a.leidos.length} de {e.empleados.length}</summary>
+                <summary className="cursor-pointer">Enterados: {activos(e).length - faltan.length} de {activos(e).length}</summary>
                 <p className="mt-2 text-neutral-400">{faltan.length ? `Faltan: ${faltan.map((x) => nombreDe(x.id)).join(", ")}` : "Ya todos lo confirmaron."}</p>
               </details>
             </li>

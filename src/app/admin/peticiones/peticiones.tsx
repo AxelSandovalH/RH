@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { VerDocumento } from "@/app/admin/personal/ver-documento";
+import { VerDocumento } from "@/app/admin/empleados/_prototipo/ver-documento";
 import { Etiqueta, Vacio } from "@/components/ui";
 import { TEXTO_MARCA, TIPOS_DOC, enJornada, marcaVigente, nombreDe, resolver, resumenDia, turnoDe, useTienda, type Ajustes, type Estado, type Peticion, type TipoMarca } from "@/lib/prototipo/tienda";
 import { aCampo, deCampo, duracion, fechaLarga, hora, momento } from "@/lib/prototipo/tiempo";

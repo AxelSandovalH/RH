@@ -39,7 +39,12 @@ export type Estado = {
   pausa: Record<string, number>; // hasta cuándo no recordar la salida ("sigo trabajando")
 };
 
-export type Empleado = { id: string; nombre: string; puesto: string; curp: string; telefono: string; lugar: string; ingreso: string };
+export type Tallas = { camisa: string; polo: string; pantalon: string; calzado: string; chaleco: string; casco: string };
+export type Empleado = {
+  id: string; nombre: string; puesto: string; servicio: string; cliente: string; curp: string; telefono: string; lugar: string; ingreso: string;
+  tallas: Tallas; rostro: boolean; baja?: string; // fecha en que dejó la empresa
+};
+export const SIN_TALLAS: Tallas = { camisa: "", polo: "", pantalon: "", calzado: "", chaleco: "", casco: "" };
 export type TipoDoc = "contrato" | "curp" | "fiscal" | "nss" | "domicilio" | "identificacion";
 export type Documento = {
   id: number; emp: string; tipo: TipoDoc; nombre: string; datos?: string; // sin `datos`, es un archivo de ejemplo
@@ -57,6 +62,7 @@ const INICIALES = [
 const YO = "D005"; // la trabajadora con la que abre la prueba
 export const LUGARES = ["Plaza Demo", "Torre Demo"];
 export const nombreDe = (emp: string) => leer().empleados.find((x) => x.id === emp)?.nombre ?? emp;
+export const activos = (e: Estado) => e.empleados.filter((x) => !x.baja);
 export const empleadoDe = (e: Estado, emp: string) => e.empleados.find((x) => x.id === emp)!;
 
 export const INICIO_REGISTROS = "2027-01-04";
@@ -74,7 +80,7 @@ export const TEXTO_MARCA: Record<TipoMarca, string> = { entrada: "Entrada", ini_
 function inicial(): Estado {
   const HOY = "2027-01-14";
   const e: Estado = { sig: 1000, yo: YO, empleados: [], documentos: [], pedidos: {}, bitacora: [], ahora: instante(HOY, 7 * 60 + 55), ubicacion: "en_zona", internet: true, marcas: [], horarios: {}, peticiones: [], avisos: [], notificaciones: [], accesos: {}, ingreso: false, pausa: {} };
-  e.empleados = INICIALES.map(([id, nombre, puesto], i) => ({ id, nombre, puesto, curp: "[CURP de ejemplo]", telefono: `55 0000 00${10 + i}`, lugar: LUGARES[i % 4 === 3 ? 1 : 0], ingreso: i === 7 ? HOY : `2025-0${i + 1}-15` }));
+  e.empleados = INICIALES.map(([id, nombre, puesto], i) => ({ id, nombre, puesto, servicio: ["Limpieza", "Limpieza", "Limpieza", "Seguridad", "Limpieza", "Seguridad", "Jardinería", "Mantenimiento"][i], cliente: "Plaza Demo", rostro: i < 5, tallas: i === 7 ? SIN_TALLAS : { camisa: "MGMGMGM"[i], polo: "MGMGMGM"[i], pantalon: String(28 + (i % 4) * 2), calzado: String(24 + (i % 5)), chaleco: i === 3 || i === 5 ? "G" : "", casco: "" }, curp: "[CURP de ejemplo]", telefono: `55 0000 00${10 + i}`, lugar: LUGARES[i % 4 === 3 ? 1 : 0], ingreso: i === 7 ? HOY : `2025-0${i + 1}-15` }));
   e.empleados.forEach(({ id }, i) => {
     const ini = [8, 8, 7, 7, 8, 22, 8, 9][i] * 60, lugar = LUGARES[i % 4 === 3 ? 1 : 0];
     const normal: Turno[] = [0, 1, 2, 3, 4, 5, 6].map((d) => (d === 6 ? null : { ini, fin: ini + (d === 5 ? 6 : i === 5 ? 8 : 9) * 60, lugar }));
@@ -132,7 +138,7 @@ function inicial(): Estado {
 
 /* ---------- Almacén ---------- */
 
-const CLAVE = "xayac-prototipo-5";
+const CLAVE = "xayac-prototipo-6";
 const SEMILLA = inicial();
 let actual = SEMILLA;
 let leido = false;
@@ -227,7 +233,7 @@ export function resumenDia(e: Estado, emp: string, fecha: string) {
     estado = j.salida ? "completo" : activa ? "en_turno" : "sin_salida";
     const fin = j.salida?.min ?? (activa ? enCurso.min : null);
     if (fin !== null) trabajado = Math.max(0, fin - j.entrada.min - j.descansos.reduce((t, d) => t + (d.fin ?? fin) - d.ini, 0));
-  } else if (turno && fecha < fechaDe(e.ahora) && !activa && fecha >= INICIO_REGISTROS && fecha >= (e.empleados.find((x) => x.id === emp)?.ingreso ?? "")) {
+  } else if (turno && fecha < (empleadoDe(e, emp)?.baja ?? fechaDe(e.ahora)) && !activa && fecha >= INICIO_REGISTROS && fecha >= (e.empleados.find((x) => x.id === emp)?.ingreso ?? "")) {
     estado = e.peticiones.some((p) => p.emp === emp && p.fecha === fecha && p.tipo === "justificante" && p.estado === "aprobada") ? "justificada" : "falta";
   }
   const ordinarias = Math.min(trabajado, minutosTurno(turno) || 480);
@@ -336,14 +342,14 @@ export const guardarBorrador = (emp: string, lunes: string, dias: Turno[]) => ca
 
 /** Copia la semana anterior a quien todavía no tiene horario en ésta. */
 export const copiarAnterior = (lunes: string) => cambiar((e) => {
-  for (const { id } of e.empleados) {
+  for (const { id } of activos(e)) {
     const previa = e.horarios[id][sumaDias(lunes, -7)], s = (e.horarios[id][lunes] ??= { dias: null });
     if (!s.dias && !s.borrador && previa) s.borrador = previa.borrador ?? previa.dias ?? undefined;
   }
 });
 
 export const publicarSemana = (lunes: string) => cambiar((e) => {
-  for (const { id } of e.empleados) {
+  for (const { id } of activos(e)) {
     const s = e.horarios[id][lunes];
     if (!s?.borrador) continue;
     const nuevo = !s.dias;
@@ -356,7 +362,7 @@ export const publicarSemana = (lunes: string) => cambiar((e) => {
 
 export const publicarAviso = (titulo: string, texto: string, importante: boolean) => cambiar((e) => {
   e.avisos.push({ id: e.sig++, titulo, texto, importante, creado: e.ahora, leidos: [] });
-  if (importante) e.empleados.forEach(({ id }) => notificar(e, id, `Aviso importante: ${titulo}`, "hoy"));
+  if (importante) activos(e).forEach(({ id }) => notificar(e, id, `Aviso importante: ${titulo}`, "hoy"));
 });
 export const retirarAviso = (id: number) => cambiar((e) => { const a = e.avisos.find((x) => x.id === id); if (a) a.retirado = true; });
 
@@ -404,6 +410,18 @@ export const darDeAlta = (x: Empleado, pedidos: TipoDoc[], semana: Turno[] | nul
 });
 export const editarEmpleado = (x: Empleado) => cambiar((e) => { Object.assign(empleadoDe(e, x.id), x); anotar(e, x.id, "RH", "Cambió sus datos"); });
 
+/** No borra nada: deja de checar y sale de Horarios, Celulares y Avisos; su historial y expediente se conservan. */
+export const darDeBaja = (emp: string) => cambiar((e) => {
+  if (activos(e).length < 2) return;
+  empleadoDe(e, emp).baja = fechaDe(e.ahora);
+  const c = celularActivo(e.accesos[emp]);
+  if (c) c.hasta = e.ahora;
+  delete e.accesos[emp].invitacion;
+  if (e.yo === emp) { e.yo = (activos(e).find((x) => x.id === YO) ?? activos(e)[0]).id; e.ingreso = false; }
+  anotar(e, emp, "RH", "Dio de baja a la persona");
+});
+export const reactivar = (emp: string) => cambiar((e) => { delete empleadoDe(e, emp).baja; anotar(e, emp, "RH", "Reactivó a la persona"); });
+
 /** El documento vigente (o el último intento) de ese tipo. */
 export const docDe = (e: Estado, emp: string, tipo: TipoDoc) => e.documentos.filter((d) => d.emp === emp && d.tipo === tipo && d.estado !== "reemplazado").at(-1);
 export const docsPorEntregar = (e: Estado, emp: string) => e.pedidos[emp].filter((t) => { const d = docDe(e, emp, t); return !d || d.estado === "rechazado"; });
@@ -434,7 +452,7 @@ export function avanzar(min: number) {
   cambiar((e) => {
     const antes = e.ahora;
     e.ahora += min;
-    for (const { id } of e.empleados) {
+    for (const { id } of activos(e)) {
       const p = salidaPendiente(e, id);
       if (!p) continue;
       // Si respondió "Sigo trabajando", las 2 horas cuentan desde esa respuesta.
