@@ -8,7 +8,7 @@ import { H1, Hoja } from "./piezas";
 
 const DOCUMENTOS = [
   { nombre: "Acuerdo de registro electrónico", estado: "Firmado el 4 de enero de 2027", detalle: "Tú y la empresa aceptaron usar este sistema para registrar tu jornada." },
-  { nombre: "Aviso de privacidad", estado: "Recibido el 4 de enero de 2027", detalle: "Tu rostro se usa solo para identificarte al checar, y tu ubicación solo se toma en ese momento." },
+  { nombre: "Aviso de privacidad", estado: "Recibido el 4 de enero de 2027", detalle: "Tu ubicación solo se toma en el momento de checar. No se te sigue durante el día." },
   { nombre: "Capacitación", estado: "Completada el 4 de enero de 2027", detalle: "Aprendiste a checar, consultar tu historial y pedir correcciones." },
 ];
 

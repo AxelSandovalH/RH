@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { CircleCheck, CloudOff, MapPin, MapPinOff, Moon, ScanFace } from "lucide-react";
+import { useState } from "react";
+import { CircleCheck, CloudOff, MapPin, MapPinOff, Moon } from "lucide-react";
 import { TEXTO_MARCA, cambiarSalidaPedida, checar, enJornada, esNocturno, jornadaActual, turnoDe, resumenDia, type Estado, type Peticion, type TipoMarca, YO } from "@/lib/prototipo/tienda";
 import { aCampo, deCampo, duracion, hora } from "@/lib/prototipo/tiempo";
 import { BORDE, CAMPO, Hoja, VERDE } from "./piezas";
@@ -113,30 +113,12 @@ function OtraHora({ e, p, entrada, ahora, cerrar }: { e: Estado; p: Peticion; en
 }
 
 function Confirmar({ e, tipo, cerrar }: { e: Estado; tipo: TipoMarca; cerrar: () => void }) {
-  const [paso, setPaso] = useState<"confirmar" | "rostro" | "listo">("confirmar");
+  const [paso, setPaso] = useState<"confirmar" | "listo">("confirmar");
   const [motivo, setMotivo] = useState("");
   const [{ fecha, min }] = useState(() => jornadaActual(e, YO));
   const turno = turnoDe(e, YO, fecha), lugar = turno?.lugar ?? "Plaza Demo";
   const enZona = e.ubicacion === "en_zona";
 
-  // En la app real aquí se abre la cámara; la prueba sólo simula el tiempo de espera.
-  useEffect(() => {
-    if (paso !== "rostro") return;
-    const t = setTimeout(() => { checar(YO, tipo, motivo); setPaso("listo"); }, 1100);
-    return () => clearTimeout(t);
-  }, [paso, tipo, motivo]);
-
-  if (paso === "rostro") {
-    return (
-      <Hoja titulo="Mira a la cámara">
-        <div className="flex flex-col items-center gap-4 py-6">
-          <div className="flex size-44 items-center justify-center rounded-full border-4 border-emerald-400 motion-safe:animate-pulse"><ScanFace size={88} strokeWidth={1.25} aria-hidden className="text-emerald-400" /></div>
-          <p role="status" className="text-neutral-300">Confirmando que eres tú…</p>
-          <p className="text-sm text-neutral-400">Simulado: la prueba no usa tu cámara</p>
-        </div>
-      </Hoja>
-    );
-  }
   if (paso === "listo") {
     return (
       <Hoja titulo={`${TEXTO_MARCA[tipo]} registrada`.replace(/(descanso) registrada/, "$1 registrado")} cerrar={cerrar}>
@@ -170,7 +152,7 @@ function Confirmar({ e, tipo, cerrar }: { e: Estado; tipo: TipoMarca; cerrar: ()
           </label>
         </>
       )}
-      <button type="button" disabled={!enZona && !motivo.trim()} onClick={() => setPaso("rostro")} className={`${VERDE} min-h-14 text-lg`}>{enZona ? "Confirmar con mi rostro" : "Registrar para revisión"}</button>
+      <button type="button" disabled={!enZona && !motivo.trim()} onClick={() => { checar(YO, tipo, motivo.trim()); setPaso("listo"); }} className={`${VERDE} min-h-14 text-lg`}>{enZona ? "Confirmar" : "Registrar para revisión"}</button>
       <button type="button" onClick={cerrar} className={BORDE}>Cancelar</button>
     </Hoja>
   );
