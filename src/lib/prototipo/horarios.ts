@@ -2,11 +2,10 @@
 
 // Armar horarios de muchas personas a la vez. Lo usan RH y los encargados de área.
 
-import { TOPE_SEMANAL, activos, areaDe, cambiar, empleadoDe, hacerTurno, minutosTurno, notificar, tramosDe, turnoDe, type Estado, type Turno, type TurnoGuardado } from "./tienda";
+import { TOPE_SEMANAL, activos, areaDe, cambiar, empleadoDe, hacerTurno, minutosTurno, notificar, tramosDe, turnoDe, type Estado, type Tramo, type Turno } from "./tienda";
 import { diaCorto, diasEntre, duracion, fechaCorta, fechaDe, hora, lunesDe, semanaDe, sumaDias } from "./tiempo";
 
 export const VACIA: Turno[] = Array(7).fill(null);
-export type Celda = [emp: string, dia: number];
 /** Quién manda la acción: RH publica siempre; el encargado, según la configuración de la empresa. */
 export type Quien = "rh" | "encargado";
 
@@ -17,7 +16,7 @@ export const prestadosA = (e: Estado, area: string | null, lunes: string) => (ar
 
 /** "7-1", "9:30-3". */
 export const corto = (t: { ini: number; fin: number }) => [t.ini, t.fin].map((m) => `${Math.floor(m / 60) % 12 || 12}${m % 60 ? `:${String(m % 60).padStart(2, "0")}` : ""}`).join("-");
-const encima = (a: { ini: number; fin: number }, b: { ini: number; fin: number }) => a.ini < b.fin && b.ini < a.fin;
+export const encima = (a: { ini: number; fin: number }, b: { ini: number; fin: number }) => a.ini < b.fin && b.ini < a.fin;
 
 function ponerBorrador(e: Estado, emp: string, lunes: string, dias: Turno[]) {
   const s = ((e.horarios[emp] ??= {})[lunes] ??= { dias: null });
@@ -25,28 +24,23 @@ function ponerBorrador(e: Estado, emp: string, lunes: string, dias: Turno[]) {
 }
 
 /**
- * Pinta celdas. Los días pasados y los turnos prestados a otra área no se tocan.
- * Devuelve cuántas no se pudieron porque la persona ya está ocupada a esa hora.
+ * Pone esos turnos a esas personas en esos días, en lugar de lo que tenían ([] es descanso).
+ * Los días pasados y los turnos prestados a otra área no se tocan.
+ * Devuelve cuántos días no se pudieron porque la persona ya está ocupada a esa hora.
  */
-export function pintar(lunes: string, celdas: Celda[], turno: TurnoGuardado | null, modo: "poner" | "sumar" | "quitar") {
+export function asignar(lunes: string, emps: string[], dias: number[], bloques: Tramo[]) {
   let choques = 0;
   cambiar((e) => {
     const hoy = fechaDe(e.ahora), fechas = semanaDe(lunes);
-    for (const [emp, i] of celdas) {
-      if (fechas[i] < hoy) continue;
-      const x = empleadoDe(e, emp), dias = [...semanaEnCurso(e, emp, lunes)], todos = tramosDe(dias[i]).map((t) => ({ ...t, area: t.area ?? x.area }));
-      const ajenos = todos.filter((t) => t.area !== x.area);
-      let propios = todos.filter((t) => t.area === x.area);
-      if (!turno) propios = [];
-      else if (modo === "quitar") propios = propios.filter((t) => t.ini !== turno.ini || t.fin !== turno.fin);
-      else {
-        const nuevo = { ini: turno.ini, fin: turno.fin, area: x.area }, quedan = modo === "sumar" ? propios : [];
-        if (quedan.some((t) => t.ini === nuevo.ini && t.fin === nuevo.fin)) continue;
-        if ([...quedan, ...ajenos].some((t) => encima(t, nuevo))) { choques++; continue; }
-        propios = [...quedan, nuevo];
+    for (const emp of emps) {
+      const x = empleadoDe(e, emp), semana = [...semanaEnCurso(e, emp, lunes)];
+      for (const i of dias) {
+        if (fechas[i] < hoy) continue;
+        const ajenos = tramosDe(semana[i]).filter((t) => t.area && t.area !== x.area);
+        if (ajenos.some((a) => bloques.some((b) => encima(a, b)))) { choques++; continue; }
+        semana[i] = hacerTurno([...bloques.map((b) => { const f = b.funcion?.trim(); return { ini: b.ini, fin: b.fin, area: x.area, ...(f && f !== x.puesto ? { funcion: f } : {}) }; }), ...ajenos], x.lugar);
       }
-      dias[i] = hacerTurno([...propios, ...ajenos], x.lugar);
-      ponerBorrador(e, emp, lunes, dias);
+      ponerBorrador(e, emp, lunes, semana);
     }
   });
   return choques;
@@ -62,7 +56,7 @@ function aplicar(e: Estado, emp: string, lunes: string, dias: Turno[]) {
   ponerBorrador(e, emp, lunes, semanaDe(lunes).map((f, i) => {
     if (f < hoy) return actual[i];
     const ajenos = tramosDe(actual[i]).filter((t) => t.area && t.area !== x.area);
-    const propios = tramosDe(dias[i]).filter((t) => (!t.area || t.area === x.area) && !ajenos.some((a) => encima(a, t))).map((t) => ({ ini: t.ini, fin: t.fin, area: x.area }));
+    const propios = tramosDe(dias[i]).filter((t) => (!t.area || t.area === x.area) && !ajenos.some((a) => encima(a, t))).map((t) => ({ ini: t.ini, fin: t.fin, area: x.area, funcion: t.funcion }));
     return hacerTurno([...propios, ...ajenos], x.lugar);
   }));
 }

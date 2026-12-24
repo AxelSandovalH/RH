@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { CalendarDays, ChevronRight, CircleAlert, FileUp, Megaphone } from "lucide-react";
 import { Tarjeta } from "@/components/ui";
-import { avisosDe, textoTurno, docsPorEntregar, minutosTurno, esNocturno, jornadaActual, leerAviso, pedir, resumenDia, salidaPendiente, sigoTrabajando, turnoDe, type Estado } from "@/lib/prototipo/tienda";
+import { funcionesDe, avisosDe, textoTurno, docsPorEntregar, minutosTurno, esNocturno, jornadaActual, leerAviso, pedir, resumenDia, salidaPendiente, sigoTrabajando, turnoDe, type Estado } from "@/lib/prototipo/tienda";
 import { duracion, fechaDe, fechaLarga, hora, lunesDe, rangoSemana, semanaDe, sumaDias } from "@/lib/prototipo/tiempo";
 import { Checador } from "./checador";
 import { H1, type Ir } from "./piezas";
@@ -57,7 +57,7 @@ export function Hoy({ e, ir }: { e: Estado; ir: Ir }) {
 
       <button type="button" onClick={() => ir("horario")} className="flex cursor-pointer items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-left">
         <CalendarDays size={22} aria-hidden className="shrink-0 text-emerald-400" />
-        <span className="flex-1"><span className="block text-sm text-neutral-400">Mañana</span><span className="block font-semibold">{sigue ? textoTurno(sigue) : "Descansas"}</span>{sigue && <span className="block text-sm text-neutral-400">{sigue.lugar}{esNocturno(sigue) && ", nocturno"}</span>}</span>
+        <span className="flex-1"><span className="block text-sm text-neutral-400">Mañana</span><span className="block font-semibold">{sigue ? textoTurno(sigue) : "Descansas"}</span>{sigue && <span className="block text-sm text-neutral-400">{sigue.lugar}{esNocturno(sigue) && ", nocturno"}{funcionesDe(sigue) && `. Te toca: ${funcionesDe(sigue)}`}</span>}</span>
         <ChevronRight size={20} aria-hidden className="text-neutral-400" />
       </button>
 

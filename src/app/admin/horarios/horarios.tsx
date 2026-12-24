@@ -6,7 +6,8 @@ import { Etiqueta } from "@/components/ui";
 import { activos, useTienda, type Estado } from "@/lib/prototipo/tienda";
 import { crearArea, equipoDe, estadoArea, huecos, ponerVistoBueno, regresarArea, revisar } from "@/lib/prototipo/horarios";
 import { fechaDe, lunesDe, rangoSemana, sumaDias } from "@/lib/prototipo/tiempo";
-import { BOTON, Cuadricula, VERDE } from "./cuadricula";
+import { Cuadricula } from "./cuadricula";
+import { BOTON, VERDE } from "./estilos";
 
 const ESTADO = { publicado: ["Publicado", "verde"], cambios: ["Cambios sin publicar", "ambar"], revision: ["Por aprobar", "ambar"], vacio: ["Sin hacer", "gris"] };
 

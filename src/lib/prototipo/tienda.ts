@@ -14,7 +14,8 @@ export type Marca = {
   sinEnviar?: boolean; corregida?: boolean; nota?: string;
 };
 /** `fin` pasa de 1440 cuando el turno termina al día siguiente (nocturno). Las marcas usan la misma cuenta. */
-export type Tramo = { ini: number; fin: number; area?: string };
+/** `funcion`: lo que hace en ese turno cuando no es su puesto. */
+export type Tramo = { ini: number; fin: number; area?: string; funcion?: string };
 /** Lo que toca un día. `ini` y `fin` son los extremos; si es doble, `tramos` trae cada turno por separado. */
 export type Turno = { ini: number; fin: number; lugar: string; tramos?: Tramo[] } | null;
 export type TurnoGuardado = { id: string; ini: number; fin: number };
@@ -281,6 +282,8 @@ export function corridos(t: Turno) {
   return r;
 }
 export const textoTurno = (t: Turno) => corridos(t).map((x) => `${hora(x.ini)} a ${hora(x.fin)}`).join(" y ");
+/** Lo que hace ese día si no es lo de siempre: "Cajera". */
+export const funcionesDe = (t: Turno) => [...new Set(tramosDe(t).map((x) => x.funcion).filter(Boolean))].join(" y ");
 export const esDoble = (t: Turno) => tramosDe(t).length > 1;
 export const areaDe = (e: Estado, id?: string) => e.areas.find((a) => a.id === id)?.nombre ?? "";
 

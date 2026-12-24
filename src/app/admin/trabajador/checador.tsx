@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { CircleCheck, CloudOff, MapPin, MapPinOff, Moon } from "lucide-react";
-import { esDoble, finActual, siguienteTurno, textoTurno, empleadoDe, TEXTO_MARCA, cambiarSalidaPedida, checar, enJornada, esNocturno, jornadaActual, turnoDe, resumenDia, type Estado, type Peticion, type TipoMarca } from "@/lib/prototipo/tienda";
+import { funcionesDe, esDoble, finActual, siguienteTurno, textoTurno, empleadoDe, TEXTO_MARCA, cambiarSalidaPedida, checar, enJornada, esNocturno, jornadaActual, turnoDe, resumenDia, type Estado, type Peticion, type TipoMarca } from "@/lib/prototipo/tienda";
 import { aCampo, deCampo, duracion, hora } from "@/lib/prototipo/tiempo";
 import { BORDE, CAMPO, Hoja, VERDE } from "./piezas";
 
@@ -40,6 +40,7 @@ export function Checador({ e, ajustar, setAjustar }: { e: Estado; ajustar: boole
             <p className="text-2xl font-semibold tracking-tight">{otro ? `${hora(otro.ini)} a ${hora(otro.fin)}` : horario}</p>
             {otro && <p className="mt-1 text-sm text-emerald-300">Ya llevas {duracion(r.trabajado)} hoy. Descansa.</p>}
             {r.turno && <p className="mt-1 text-sm text-neutral-400">{r.turno.lugar}</p>}
+            {funcionesDe(r.turno) && <p className="mt-1 text-sm text-emerald-300">Hoy te toca: {funcionesDe(r.turno)}</p>}
             {esNocturno(r.turno) && <p className="mt-1 flex items-center gap-2 text-sm text-indigo-300"><Moon size={16} aria-hidden /> Turno nocturno, termina al día siguiente</p>}
           </div>
           <button type="button" onClick={() => setAccion("entrada")} className={`${grande} bg-emerald-400 text-neutral-950`}>Checar entrada</button>

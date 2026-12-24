@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import { Etiqueta } from "@/components/ui";
-import { SITUACION, TEXTO_MARCA, areaDe, darVisto, empleadoDe, jornadaActual, nombreDe, publicarAviso, situacion, textoTurno, type Estado, type Peticion } from "@/lib/prototipo/tienda";
+import { SITUACION, TEXTO_MARCA, areaDe, darVisto, empleadoDe, funcionesDe, jornadaActual, nombreDe, publicarAviso, situacion, textoTurno, type Estado, type Peticion } from "@/lib/prototipo/tienda";
 import { corto, equipoDe, estadoArea, responderPrestamo } from "@/lib/prototipo/horarios";
 import { duracion, fechaCorta, fechaDe, fechaLarga, hora, lunesDe, momento, sumaDias } from "@/lib/prototipo/tiempo";
-import { BOTON, Cuadricula, VERDE } from "../horarios/cuadricula";
+import { Cuadricula } from "../horarios/cuadricula";
+import { BOTON, VERDE } from "../horarios/estilos";
 import { CambiarSemana } from "../horarios/horarios";
 
 const PESTANAS = ["Hoy", "Semana", "Pendientes", "Avisos"] as const;
@@ -66,7 +67,7 @@ function Hoy({ e, area }: { e: Estado; area: string }) {
       <ul className="divide-y divide-white/10 rounded-2xl border border-white/10 bg-white/[0.03]">
         {orden.map(({ x, s }) => (
           <li key={x.id} className="flex items-center justify-between gap-3 px-4 py-3">
-            <span className="min-w-0"><span className="block truncate font-medium">{x.nombre}</span><span className="block text-sm text-neutral-400">{s.turno ? textoTurno(s.turno) : x.puesto}</span>{s.demora > 0 && <span className="block text-sm text-amber-300">Lleva {duracion(s.demora)} de retraso</span>}{s.retardo > 0 && <span className="block text-sm text-amber-300">Llegó {duracion(s.retardo)} tarde</span>}</span>
+            <span className="min-w-0"><span className="block truncate font-medium">{x.nombre}</span><span className="block text-sm text-neutral-400">{s.turno ? textoTurno(s.turno) : x.puesto}{funcionesDe(s.turno) && `, como ${funcionesDe(s.turno)}`}</span>{s.demora > 0 && <span className="block text-sm text-amber-300">Lleva {duracion(s.demora)} de retraso</span>}{s.retardo > 0 && <span className="block text-sm text-amber-300">Llegó {duracion(s.retardo)} tarde</span>}</span>
             <span className="shrink-0"><Etiqueta color={SITUACION[s.clave].color}>{SITUACION[s.clave].texto}</Etiqueta></span>
           </li>
         ))}
