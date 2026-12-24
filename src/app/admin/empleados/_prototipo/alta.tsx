@@ -5,7 +5,7 @@ import { ChevronLeft } from "lucide-react";
 import { Titulo } from "@/components/ui";
 import { DOCS_PEDIBLES, LUGARES, SIN_TALLAS, TIPOS_DOC, TOPE_SEMANAL, darDeAlta, invitacionVigente, minutosTurno, siguienteNumero, type Empleado, type Estado, type TipoDoc, type Turno } from "@/lib/prototipo/tienda";
 import { DIA, deCampo, duracion, fechaDe } from "@/lib/prototipo/tiempo";
-import { BORDE, Codigo, VERDE } from "../../celulares/celulares";
+import { BORDE, Codigo, VERDE } from "./celular";
 
 export const CAMPO = "min-h-11 w-full rounded-lg border border-white/15 bg-[#111] px-3 text-base text-neutral-100";
 export const curpValida = (c: string) => /^[A-Z][AEIOUX][A-Z]{2}\d{6}[HMX][A-Z]{5}[A-Z0-9]\d$/.test(c);
@@ -55,7 +55,7 @@ export function Alta({ e, salir }: { e: Estado; salir: (emp?: string) => void })
   return (
     <>
       {paso < 3 && <button type="button" onClick={() => (paso ? setPaso(paso - 1) : salir())} className="mb-3 flex min-h-11 cursor-pointer items-center gap-2 text-sm text-neutral-300"><ChevronLeft size={18} aria-hidden /> {paso ? PASOS[paso - 1] : "Empleados"}</button>}
-      <Titulo descripcion={paso === 3 ? "Ya quedó en Horarios, Celulares y Avisos." : "Datos, horario y documentos en una sola vez."}>{paso === 3 ? `${x.nombre} ya está de alta` : "Nuevo empleado"}</Titulo>
+      <Titulo descripcion={paso === 3 ? "Ya aparece en Horarios y Avisos." : "Datos, horario y documentos en una sola vez."}>{paso === 3 ? `${x.nombre} ya está de alta` : "Nuevo empleado"}</Titulo>
       <ol className="mb-6 grid max-w-3xl grid-cols-4 gap-2 text-sm">
         {PASOS.map((p, i) => <li key={p} aria-current={i === paso ? "step" : undefined} className={`border-t-4 pt-2 ${i <= paso ? "border-emerald-400" : "border-white/15 text-neutral-500"}`}>{p}</li>)}
       </ol>

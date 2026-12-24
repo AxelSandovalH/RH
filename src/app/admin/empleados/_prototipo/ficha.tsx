@@ -6,15 +6,16 @@ import { Etiqueta, Tarjeta, Titulo } from "@/components/ui";
 import { leerArchivo } from "@/lib/prototipo/archivos";
 import { descargar } from "@/lib/prototipo/descargar";
 import { pdfHistorial } from "@/lib/prototipo/reporte";
-import { INICIO_REGISTROS, TIPOS_DOC, anotarDescarga, celularActivo, darDeBaja, docDe, reactivar, editarEmpleado, empleadoDe, esNocturno, invitacionVigente, invitar, pedirDocumento, resumenDia, subirDocumento, type Estado, type Tallas, type TipoDoc } from "@/lib/prototipo/tienda";
-import { diaCorto, diasEntre, duracion, fechaCorta, fechaDe, hora, lunesDe, momento, numDia, rangoSemana, semanaDe, sumaDias } from "@/lib/prototipo/tiempo";
-import { BORDE, Codigo, VERDE } from "../../celulares/celulares";
-import { ESTADO_DIA } from "../../trabajador/piezas";
+import { INICIO_REGISTROS, TIPOS_DOC, anotarDescarga, TEXTO_MARCA, darDeBaja, docDe, reactivar, editarEmpleado, empleadoDe, esNocturno, pedirDocumento, resumenDia, subirDocumento, type Estado, type Tallas, type TipoDoc } from "@/lib/prototipo/tienda";
+import { diaCorto, duracion, fechaCorta, fechaDe, hora, lunesDe, momento, numDia, rangoSemana, semanaDe, sumaDias } from "@/lib/prototipo/tiempo";
+import { BORDE, Celular, VERDE } from "./celular";
+import { Semanas } from "../../trabajador/historial";
+import { ESTADO_DIA, ESTADO_PETICION } from "../../trabajador/piezas";
 import { CAMPO, CamposEmpleado } from "./alta";
 import { pendientesDe } from "./lista";
 import { VerDocumento } from "./ver-documento";
 
-const PESTANAS = ["Resumen", "Asistencia", "Expediente"] as const;
+const PESTANAS = ["Resumen", "Historial semanal", "Expediente"] as const;
 
 export function Ficha({ e, emp, volver }: { e: Estado; emp: string; volver: () => void }) {
   const x = empleadoDe(e, emp), p = x.baja ? [] : pendientesDe(e, x);
@@ -28,17 +29,16 @@ export function Ficha({ e, emp, volver }: { e: Estado; emp: string; volver: () =
       <div className="mb-5 flex gap-1 border-b border-white/10">
         {PESTANAS.map((t) => <button key={t} type="button" aria-pressed={ver === t} onClick={() => setVer(t)} className={`min-h-11 cursor-pointer border-b-2 px-4 text-sm ${ver === t ? "border-emerald-400 font-semibold text-emerald-400" : "border-transparent text-neutral-400"}`}>{t}</button>)}
       </div>
-      {ver === "Resumen" && <Resumen e={e} emp={emp} />}
-      {ver === "Asistencia" && <Asistencia e={e} emp={emp} />}
+      {ver === "Resumen" && <Resumen e={e} emp={emp} verHistorial={() => setVer("Historial semanal")} />}
+      {ver === "Historial semanal" && <HistorialSemanal e={e} emp={emp} />}
       {ver === "Expediente" && <Expediente e={e} emp={emp} />}
     </>
   );
 }
 
-function Resumen({ e, emp }: { e: Estado; emp: string }) {
-  const x = empleadoDe(e, emp), a = e.accesos[emp], celular = celularActivo(a), codigo = invitacionVigente(e, emp);
+function Resumen({ e, emp, verHistorial }: { e: Estado; emp: string; verHistorial: () => void }) {
+  const x = empleadoDe(e, emp);
   const [borrador, setBorrador] = useState<typeof x | null>(null);
-  const [verCodigo, setVerCodigo] = useState(false);
   const lunes = lunesDe(fechaDe(e.ahora)), semana = [lunes, sumaDias(lunes, 7)].find((l) => e.horarios[emp][l]?.dias?.some(Boolean));
   const datos = [["CURP", x.curp || "Sin registrar"], ["Teléfono", x.telefono || "Sin registrar"], ["Servicio", x.servicio || "Sin registrar"], ["Cliente o punto", x.cliente || "Sin registrar"], ["Lugar", x.lugar], ["Ingreso", `${fechaCorta(x.ingreso)} ${x.ingreso.slice(0, 4)}`]];
   return (
@@ -53,7 +53,7 @@ function Resumen({ e, emp }: { e: Estado; emp: string }) {
         ) : <dl className="flex flex-col gap-2 text-sm">{datos.map(([q, v]) => <div key={q} className="flex gap-3"><dt className="w-32 shrink-0 text-neutral-400">{q}</dt><dd className="min-w-0 break-words">{v}</dd></div>)}</dl>}
       </Tarjeta>
       <Tarjeta>
-        <h2 className="mb-3 flex min-h-11 items-center text-lg font-semibold">Horario</h2>
+        <div className="mb-3 flex min-h-11 items-center justify-between"><h2 className="text-lg font-semibold">Horario</h2><button type="button" onClick={verHistorial} className="min-h-11 cursor-pointer text-sm text-emerald-400">Ver historial semanal</button></div>
         {semana ? (
           <><p className="mb-3 text-sm text-neutral-400">{rangoSemana(semana)}</p>
             <ul className="flex flex-col gap-1.5 text-sm">{semanaDe(semana).map((f, i) => { const t = e.horarios[emp][semana].dias![i]; return <li key={f} className="flex gap-3"><span className="w-16 shrink-0 text-neutral-400">{diaCorto(f)} {numDia(f)}</span><span>{t ? `${hora(t.ini)} a ${hora(t.fin)}${esNocturno(t) ? ", nocturno" : ""}` : "Descansa"}</span></li>; })}</ul></>
@@ -61,14 +61,10 @@ function Resumen({ e, emp }: { e: Estado; emp: string }) {
       </Tarjeta>
       <TarjetaTallas e={e} emp={emp} />
       <Tarjeta>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><h2 className="text-lg font-semibold">Celular</h2><p className="text-sm text-neutral-400">{celular ? `${celular.nombre}, ligado el ${momento(celular.desde)}` : "Todavía no liga ninguno"}</p></div>
-          {!celular && !x.baja && <button type="button" onClick={() => { if (!codigo) invitar(emp); setVerCodigo(!verCodigo); }} className={VERDE}>{verCodigo ? "Ocultar código" : codigo ? "Ver código" : "Crear código"}</button>}
-        </div>
-        {verCodigo && codigo && !celular && <Codigo emp={emp} codigo={codigo.codigo} vence={codigo.vence} cambio={false} />}
+        <Celular e={e} emp={emp} />
         <div className="mt-5 flex items-start justify-between gap-3 border-t border-white/10 pt-5">
           <div><h2 className="text-lg font-semibold">Rostro</h2><p className="text-sm text-neutral-400">Solo hace falta si va a checar en un kiosko. Se captura en Registrar rostros.</p></div>
-          <Etiqueta color={x.rostro ? "verde" : "gris"}>{x.rostro ? "Registrado" : "Sin registrar"}</Etiqueta>
+          <span className="shrink-0"><Etiqueta color={x.rostro ? "verde" : "gris"}>{x.rostro ? "Registrado" : "Sin registrar"}</Etiqueta></span>
         </div>
       </Tarjeta>
       <Baja e={e} emp={emp} />
@@ -101,35 +97,61 @@ function Baja({ e, emp }: { e: Estado; emp: string }) {
   if (!seguro) return <button type="button" onClick={() => setSeguro(true)} className="min-h-11 cursor-pointer justify-self-start px-1 text-sm text-red-400">Dar de baja</button>;
   return (
     <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-red-400/40 bg-red-500/10 p-4 text-sm xl:col-span-2">
-      <p className="min-w-60 flex-1">{x.nombre} ya no podrá checar y saldrá de Horarios, Celulares y Avisos. Su historial y expediente se conservan.</p>
+      <p className="min-w-60 flex-1">{x.nombre} ya no podrá checar y saldrá de Horarios y Avisos. Su historial y expediente se conservan.</p>
       <button type="button" onClick={() => { darDeBaja(emp); setSeguro(false); }} className="min-h-11 cursor-pointer rounded-lg bg-red-400 px-4 font-semibold text-neutral-950">Sí, dar de baja</button>
       <button type="button" onClick={() => setSeguro(false)} className={BORDE}>Cancelar</button>
     </div>
   );
 }
 
-function Asistencia({ e, emp }: { e: Estado; emp: string }) {
-  const x = empleadoDe(e, emp), hoy = fechaDe(e.ahora), desde = x.ingreso > INICIO_REGISTROS ? x.ingreso : INICIO_REGISTROS;
+/** Semana por semana: lo que le tocaba y lo que registró. */
+function HistorialSemanal({ e, emp }: { e: Estado; emp: string }) {
+  const x = empleadoDe(e, emp), hoy = fechaDe(e.ahora), actual = lunesDe(hoy), h = e.horarios[emp];
+  const inicio = x.ingreso > INICIO_REGISTROS ? x.ingreso : INICIO_REGISTROS;
+  const publicadas = Object.keys(h).filter((l) => h[l].dias).sort(), primera = [lunesDe(inicio), publicadas[0] ?? actual, actual].sort()[0], ultima = [publicadas.at(-1) ?? actual, actual].sort()[1];
+  const [lunes, setLunes] = useState(actual);
   const [aviso, setAviso] = useState("");
-  const dias = desde > hoy ? [] : Array.from({ length: diasEntre(desde, hoy) + 1 }, (_, i) => resumenDia(e, emp, sumaDias(hoy, -i))).filter((d) => d.estado !== "descanso");
-  const faltas = dias.filter((d) => d.estado === "falta").length, suma = (k: "ordinarias" | "extra") => duracion(dias.reduce((t, d) => t + d[k], 0));
-  const bajar = async () => { const ok = await descargar(pdfHistorial(e, emp, desde, hoy), `Historial ${x.nombre}.pdf`); if (ok) anotarDescarga(emp, "RH", "Historial de jornada"); setAviso(ok ? "Descargado" : "No se descargó. Intenta de nuevo."); };
-  if (!dias.length) return <p className="text-sm text-neutral-400">Todavía no tiene registros.</p>;
+  const domingo = sumaDias(lunes, 6), dias = semanaDe(lunes).map((f) => resumenDia(e, emp, f));
+  const suma = (k: "ordinarias" | "extra") => duracion(dias.reduce((t, d) => t + d[k], 0)), faltas = dias.filter((d) => d.estado === "falta").length;
+  const peticiones = e.peticiones.filter((p) => p.emp === emp && p.tipo !== "documento" && p.fecha >= lunes && p.fecha <= domingo);
+  async function bajar(desde: string, hasta: string) {
+    const ok = await descargar(pdfHistorial(e, emp, desde, hasta), `Historial ${x.nombre} ${desde} a ${hasta}.pdf`);
+    if (ok) anotarDescarga(emp, "RH", `Historial del ${fechaCorta(desde)} al ${fechaCorta(hasta)}`);
+    setAviso(ok ? "Descargado" : "No se descargó. Intenta de nuevo.");
+  }
+  const desdeSemana = lunes < inicio ? inicio : lunes, hastaSemana = domingo > hoy ? hoy : domingo;
   return (
-    <>
-      <dl className="mb-4 flex flex-wrap gap-x-10 gap-y-3">{[["Horas ordinarias", suma("ordinarias")], ["Horas extra", suma("extra")], ["Faltas sin justificar", faltas]].map(([q, v]) => <div key={q} className="flex flex-col-reverse"><dt className="text-sm text-neutral-400">{q}</dt><dd className="text-2xl font-semibold tracking-tight">{v}</dd></div>)}</dl>
-      <div className="mb-3 flex items-center gap-3"><button type="button" disabled={desde > hoy} onClick={() => void bajar()} className={BORDE}>Descargar historial en PDF</button>{aviso && <span role="status" className="text-sm text-neutral-400">{aviso}</span>}</div>
-      <ul className="max-w-3xl divide-y divide-white/10 rounded-2xl border border-white/10 bg-white/[0.03] px-4">
-        {dias.map((d) => (
-          <li key={d.fecha} className="flex flex-wrap items-center gap-x-6 gap-y-1 py-3 text-sm">
-            <span className="w-24 text-neutral-400">{diaCorto(d.fecha)} {fechaCorta(d.fecha)}</span>
-            <span className="min-w-44 flex-1 tabular-nums">{d.j.entrada ? `${hora(d.j.entrada.min)} a ${d.j.salida ? hora(d.j.salida.min) : "…"}` : ""}</span>
-            <span className={ESTADO_DIA[d.estado].color}>{d.estado === "sin_salida" ? "Falta su salida" : ESTADO_DIA[d.estado].texto}</span>
-            <span className="w-24 text-right font-medium">{d.trabajado > 0 && duracion(d.trabajado)}</span>
-          </li>
-        ))}
+    <div className="max-w-5xl">
+      <div className="mb-5 max-w-sm"><Semanas lunes={lunes} cambiar={(l) => { setLunes(l); setAviso(""); }} desde={primera} hasta={ultima} /></div>
+      <dl className="mb-5 flex flex-wrap gap-x-10 gap-y-3">{[["Horas ordinarias", suma("ordinarias")], ["Horas extra", suma("extra")], ["Faltas sin justificar", faltas]].map(([q, v]) => <div key={q} className="flex flex-col-reverse"><dt className="text-sm text-neutral-400">{q}</dt><dd className="text-2xl font-semibold tracking-tight">{v}</dd></div>)}</dl>
+      <ul className="divide-y divide-white/10 rounded-2xl border border-white/10 bg-white/[0.03]">
+        {dias.map((d) => {
+          const futuro = d.fecha > hoy, revisar = d.j.marcas.some((m) => m.estado === "por_revisar"), corregida = d.j.marcas.some((m) => m.corregida && m.estado === "ok");
+          const texto = futuro && d.turno ? "Por venir" : d.estado === "sin_salida" ? "Falta su salida" : ESTADO_DIA[d.estado].texto;
+          return (
+            <li key={d.fecha} className={`grid grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 p-4 text-sm md:grid-cols-[3rem_minmax(0,1fr)_minmax(0,1.4fr)_8rem_6rem] ${d.fecha === hoy ? "bg-emerald-400/[0.07]" : ""}`}>
+              <p className="row-span-2 text-center md:row-span-1"><span className="block text-neutral-400">{diaCorto(d.fecha)}</span><span className="text-lg font-semibold">{numDia(d.fecha)}</span></p>
+              <p className="text-neutral-400"><span className="block text-xs">Su turno</span><span className="text-neutral-200">{d.turno ? `${hora(d.turno.ini)} a ${hora(d.turno.fin)}` : "Descansa"}</span></p>
+              <p className="col-start-2 md:col-start-auto">{d.j.entrada && <><span className="block text-xs text-neutral-400">Registró</span><span className="font-medium">{hora(d.j.entrada.min)} a {d.j.salida ? hora(d.j.salida.min) : "…"}</span>{d.j.descansos.length > 0 && <span className="block text-neutral-400">Descanso {d.j.descansos.map((y) => `${hora(y.ini)} a ${y.fin ? hora(y.fin) : "…"}`).join(", ")}</span>}</>}</p>
+              <p className={`col-start-3 row-start-1 text-right md:col-start-auto md:row-start-auto md:text-left ${futuro ? "text-neutral-500" : ESTADO_DIA[d.estado].color}`}>{d.estado === "descanso" ? "" : texto}{revisar && <span className="block text-amber-300">Por revisar</span>}{corregida && <span className="block text-sky-300">Corregido</span>}</p>
+              <p className="col-start-3 text-right font-semibold md:col-start-auto">{d.trabajado > 0 && duracion(d.trabajado)}{d.extra > 0 && <span className="block font-normal text-sky-300">+{duracion(d.extra)}</span>}</p>
+            </li>
+          );
+        })}
       </ul>
-    </>
+      {peticiones.length > 0 && (
+        <section className="mt-5 text-sm">
+          <h3 className="mb-2 text-base font-semibold">Peticiones de esta semana</h3>
+          <ul className="flex flex-col gap-2">{peticiones.map((p) => <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1"><Etiqueta color={ESTADO_PETICION[p.estado].color}>{ESTADO_PETICION[p.estado].texto}</Etiqueta><span>{fechaCorta(p.fecha)}: {p.tipo === "justificante" ? "justificante de falta" : `${TEXTO_MARCA[p.marca!].toLowerCase()} a las ${hora(p.min!)}`}</span><span className="text-neutral-400">{p.motivo}</span></li>)}</ul>
+        </section>
+      )}
+      <div className="mt-5 flex flex-wrap items-center gap-2">
+        <button type="button" disabled={desdeSemana > hastaSemana} onClick={() => void bajar(desdeSemana, hastaSemana)} className={`${VERDE} disabled:opacity-40`}>PDF de esta semana</button>
+        <button type="button" disabled={inicio > hoy} onClick={() => void bajar(inicio, hoy)} className={`${BORDE} disabled:opacity-40`}>PDF de todo su historial</button>
+        {aviso && <span role="status" className="text-sm text-neutral-400">{aviso}</span>}
+      </div>
+      {lunes < lunesDe(INICIO_REGISTROS) && <p className="mt-3 text-sm text-neutral-400">De esta semana solo hay horario: los registros empiezan el {fechaCorta(INICIO_REGISTROS)}.</p>}
+    </div>
   );
 }
 

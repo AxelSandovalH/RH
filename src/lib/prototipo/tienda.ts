@@ -410,7 +410,7 @@ export const darDeAlta = (x: Empleado, pedidos: TipoDoc[], semana: Turno[] | nul
 });
 export const editarEmpleado = (x: Empleado) => cambiar((e) => { Object.assign(empleadoDe(e, x.id), x); anotar(e, x.id, "RH", "Cambió sus datos"); });
 
-/** No borra nada: deja de checar y sale de Horarios, Celulares y Avisos; su historial y expediente se conservan. */
+/** No borra nada: deja de checar y sale de Horarios y Avisos; su historial y expediente se conservan. */
 export const darDeBaja = (emp: string) => cambiar((e) => {
   if (activos(e).length < 2) return;
   empleadoDe(e, emp).baja = fechaDe(e.ahora);

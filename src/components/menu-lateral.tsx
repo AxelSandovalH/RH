@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { Blocks, CalendarClock, ClipboardCheck, Fingerprint, Home, Inbox, Lock, Megaphone, Menu, ScanFace, Shirt, Smartphone, TabletSmartphone, Users, X } from "lucide-react";
+import { Blocks, CalendarClock, ClipboardCheck, Fingerprint, Home, Inbox, Lock, Megaphone, Menu, ScanFace, Shirt, Smartphone, Users, X } from "lucide-react";
 import { PROTOTIPO } from "@/lib/prototipo/activo";
 import { useTienda } from "@/lib/prototipo/tienda";
 
@@ -17,14 +17,18 @@ const MODULOS: { href: string; label: string; icon: typeof Home; modulo?: string
   { href: "/admin/modulos", label: "Módulos", icon: Blocks },
 ];
 
-// Prototipo con datos inventados: se quita (o pasa a MODULOS) antes de llegar a clientes.
-const PRUEBA: { href: string; label: string; icon: typeof Home }[] = [
-  { href: "/admin/trabajador", label: "Trabajador", icon: Smartphone },
-  { href: "/admin/peticiones", label: "Peticiones", icon: Inbox },
-  { href: "/admin/horarios", label: "Horarios", icon: CalendarClock },
-  { href: "/admin/avisos", label: "Avisos", icon: Megaphone },
-  { href: "/admin/celulares", label: "Celulares", icon: TabletSmartphone },
-];
+type Enlace = (typeof MODULOS)[number];
+const de = (...rutas: string[]) => rutas.map((r) => MODULOS.find((m) => m.href === r)!);
+
+// Con el prototipo encendido el menú va por grupos y suma los módulos nuevos (datos inventados).
+const GRUPOS: { titulo?: string; enlaces: Enlace[] }[] = PROTOTIPO
+  ? [
+      { titulo: "Diario", enlaces: [...de("/admin", "/admin/asistencia"), { href: "/admin/peticiones", label: "Peticiones", icon: Inbox }] },
+      { titulo: "Equipo", enlaces: [...de("/admin/empleados"), { href: "/admin/horarios", label: "Horarios", icon: CalendarClock }, { href: "/admin/avisos", label: "Avisos", icon: Megaphone }] },
+      { titulo: "Según tu plan", enlaces: de("/admin/uniformes", "/admin/rostros", "/admin/huellas", "/admin/modulos") },
+      { titulo: "En prueba", enlaces: [{ href: "/admin/trabajador", label: "Trabajador", icon: Smartphone }] },
+    ]
+  : [{ enlaces: MODULOS }];
 
 export function MenuLateral({ pie, modulos = null }: { pie: React.ReactNode; modulos?: string[] | null }) {
   const ruta = usePathname();
@@ -32,50 +36,36 @@ export function MenuLateral({ pie, modulos = null }: { pie: React.ReactNode; mod
   const pendientes = useTienda().peticiones.filter((p) => p.estado === "pendiente").length;
 
   const enlaces = (
-    <nav className="flex flex-col gap-1">
-      {MODULOS.map(({ href, label, icon: Icono, modulo }) => {
-        const bloqueado = !!modulo && !!modulos && !modulos.includes(modulo);
-        const activo = href === "/admin" ? ruta === href : ruta.startsWith(href);
-        return (
-          <Link
-            key={href}
-            href={bloqueado ? "/admin/modulos" : href}
-            onClick={() => {
-              setAbierto(false);
-              window.dispatchEvent(new CustomEvent("xayac:menu", { detail: href })); // si ya está ahí, vuelve a su inicio
-            }}
-            className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors ${
-              activo ? "bg-emerald-400/10 font-medium text-emerald-400" : "text-neutral-400 hover:bg-white/5 hover:text-neutral-100"
-            }`}
-          >
-            <Icono size={18} />
-            {label}
-            {bloqueado && <Lock size={14} className="ml-auto text-neutral-500" aria-label="No contratado" />}
-          </Link>
-        );
-      })}
-
-      {PROTOTIPO && <div className="mt-4 flex flex-col gap-1 border-t border-white/10 pt-4">
-        <p className="mb-1 px-3 text-xs text-amber-300">En prueba</p>
-        {PRUEBA.map(({ href, label, icon: Icono }) => (
-          <Link
-            key={href}
-            href={href}
-            onClick={() => {
-              setAbierto(false);
-            }}
-            className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors ${
-              ruta.startsWith(href) ? "bg-emerald-400/10 font-medium text-emerald-400" : "text-neutral-400 hover:bg-white/5 hover:text-neutral-100"
-            }`}
-          >
-            <Icono size={18} />
-            {label}
-            {href === "/admin/peticiones" && pendientes > 0 && (
-              <span className="ml-auto rounded-full bg-amber-300 px-2 text-xs font-semibold text-neutral-950" aria-label={`${pendientes} pendientes`}>{pendientes}</span>
-            )}
-          </Link>
-        ))}
-      </div>}
+    <nav className="flex flex-col gap-5">
+      {GRUPOS.map(({ titulo, enlaces: lista }) => (
+        <div key={titulo ?? "todos"} className="flex flex-col gap-1">
+          {titulo && <p className={`px-3 text-xs ${titulo === "En prueba" ? "text-amber-300" : "text-neutral-500"}`}>{titulo}</p>}
+          {lista.map(({ href, label, icon: Icono, modulo }) => {
+            const bloqueado = !!modulo && !!modulos && !modulos.includes(modulo);
+            const activo = href === "/admin" ? ruta === href : ruta.startsWith(href);
+            return (
+              <Link
+                key={href}
+                href={bloqueado ? "/admin/modulos" : href}
+                onClick={() => {
+                  setAbierto(false);
+                  window.dispatchEvent(new CustomEvent("xayac:menu", { detail: href })); // si ya está ahí, vuelve a su inicio
+                }}
+                className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors ${
+                  activo ? "bg-emerald-400/10 font-medium text-emerald-400" : "text-neutral-400 hover:bg-white/5 hover:text-neutral-100"
+                }`}
+              >
+                <Icono size={18} />
+                {label}
+                {bloqueado && <Lock size={14} className="ml-auto text-neutral-500" aria-label="No contratado" />}
+                {href === "/admin/peticiones" && pendientes > 0 && (
+                  <span className="ml-auto rounded-full bg-amber-300 px-2 text-xs font-semibold text-neutral-950" aria-label={`${pendientes} pendientes`}>{pendientes}</span>
+                )}
+              </Link>
+            );
+          })}
+        </div>
+      ))}
     </nav>
   );
 
