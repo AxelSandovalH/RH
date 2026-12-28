@@ -1,7 +1,7 @@
 // Landing pública de Xayac, basada en axelsandoval.dev/es/checador.
 import Image from "next/image";
 import Link from "next/link";
-import { Blocks, CalendarCheck, Check, ClipboardCheck, Fingerprint, LogIn, MapPin, PackageX, Plus, ScanFace, Shirt, Smartphone, Users } from "lucide-react";
+import { Blocks, CalendarCheck, Check, ClipboardCheck, Fingerprint, LogIn, MapPin, Plus, ScanFace, Shirt, Smartphone, Users, X } from "lucide-react";
 import { BotonAgenda } from "./agenda";
 import { CarruselScroll } from "./carrusel-scroll";
 import { ChatFlotante } from "./chat-flotante";
@@ -60,55 +60,64 @@ const PREGUNTAS = [
 ];
 
 const SISTEMA = [
-  { icono: ClipboardCheck, nombre: "Asistencia", texto: "Las checadas de cada día con su foto y ubicación, y quién está presente ahora." },
+  { icono: ClipboardCheck, nombre: "Asistencia", texto: "Quién llegó, quién falta y los retardos de cada día, con historial por persona y reportes para Excel." },
   { icono: Users, nombre: "Empleados", texto: "Tu plantilla en un solo lugar: puesto, servicio y tallas de cada persona." },
   { icono: Shirt, nombre: "Uniformes y EPP", texto: "Inventario por prenda y talla. Los supervisores piden desde campo y RH aprueba y entrega." },
   { icono: ScanFace, nombre: "Rostros y huellas", texto: "Registra el rostro y la huella de cada persona para que el kiosko la reconozca." },
 ];
 
-const MUESTRA = [
-  ["Elena Paz", "Entrada", "8:10 a.m."],
-  ["Diego Mora", "Entrada", "8:06 a.m."],
-  ["Carla Soto", "Salida", "5:12 p.m."],
-  ["Beto Lara", "Entrada", "8:02 a.m."],
-] as const;
+// Capturas del sistema con datos de prueba.
+const PANTALLAS = [
+  {
+    nombre: "XAYAC Check-in", detalle: "El kiosko en tu sitio", ancho: 1600, alto: 2134, columnas: "grid-cols-3", sizes: "(min-width: 1024px) 12rem, 33vw",
+    capturas: [
+      ["kiosko-reloj", "Inicio con reloj", "Kiosko en espera con el logo de Xayac y la hora."],
+      ["kiosko-registro", "Registro con huella", "Kiosko con el lector conectado que pide poner el dedo."],
+      ["kiosko-confirmacion", "Entrada confirmada", "Kiosko que confirma la entrada con el nombre y la hora."],
+    ],
+  },
+  {
+    nombre: "XAYAC Go", detalle: "La app en el celular", ancho: 780, alto: 1688, columnas: "grid-cols-3", sizes: "(min-width: 1024px) 12rem, 33vw",
+    capturas: [
+      ["app-acceso", "Acceso", "Pantalla de acceso con correo y contraseña en el celular."],
+      ["app-ubicacion", "Registro por ubicación", "La app con la hora y el botón para registrar la entrada con la ubicación."],
+      ["app-confirmacion", "Entrada registrada", "La app confirma la entrada con la hora y el lugar."],
+    ],
+  },
+  {
+    nombre: "Panel del administrador", detalle: "Lo que ve RH", ancho: 2560, alto: 1600, columnas: "md:grid-cols-3", sizes: "(min-width: 768px) 23rem, 100vw",
+    capturas: [
+      ["panel-historial", "Historial de un empleado", "Historial de una persona: entradas, salidas, retardos y faltas por día."],
+      ["panel-retardos", "Horarios y retardos", "Horarios con su tolerancia y lista de llegadas tarde."],
+      ["panel-reportes", "Reportes", "Reporte por persona con asistencia, retardos, faltas y horas."],
+    ],
+  },
+];
 
-/** Vista de muestra del panel: datos de ejemplo, sólo decorativa. */
-function PanelMuestra() {
+const MARCO = "overflow-hidden rounded-2xl border border-white/10 bg-[#0b0b0b]";
+
+/** Miniatura que se ve en grande sobre la página. El popover nativo cierra con la X, un toque o Esc. */
+function Captura({ archivo, alt, ancho, alto, sizes, className = "" }: {
+  archivo: string; alt: string; ancho: number; alto: number; sizes: string; className?: string;
+}) {
+  const id = `captura-${archivo}`;
+  const src = `/capturas/${archivo}.jpg`;
   return (
-    <div aria-hidden className="overflow-hidden rounded-3xl border border-white/10 bg-[#0b0b0b] shadow-2xl shadow-emerald-400/5 select-none">
-      <div className="flex items-center gap-1.5 border-b border-white/10 px-4 py-3">
-        <span className="size-2.5 rounded-full bg-white/15" />
-        <span className="size-2.5 rounded-full bg-white/15" />
-        <span className="size-2.5 rounded-full bg-white/15" />
-        <span className="ml-3 font-mono text-[0.65rem] tracking-[0.2em] text-neutral-500 uppercase">Panel · Inicio</span>
+    <>
+      <button type="button" popoverTarget={id} aria-label={`Ver en grande: ${alt}`}
+        className={`${MARCO} block w-full cursor-zoom-in transition-colors hover:border-emerald-400/50 ${className}`}>
+        <Image src={src} alt={alt} width={ancho} height={alto} sizes={sizes} className="h-auto w-full" />
+      </button>
+      <div id={id} popover="auto" data-lenis-prevent className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none bg-black/95 p-0">
+        <button type="button" popoverTarget={id} popoverTargetAction="hide" aria-label="Cerrar imagen"
+          className="flex h-full w-full cursor-zoom-out items-center justify-center px-4 py-20">
+          <Image src={src} alt={alt} width={ancho} height={alto} sizes="100vw" className="h-auto max-h-full w-auto max-w-full rounded-xl" />
+          <span aria-hidden className="absolute top-4 right-4 flex min-h-11 items-center gap-2 rounded-full bg-neutral-100 px-5 text-sm font-semibold text-neutral-950">
+            <X size={18} /> Cerrar
+          </span>
+        </button>
       </div>
-      <div className="p-4 md:p-6">
-        <div className="grid grid-cols-2 gap-2 md:gap-3">
-          {([[Users, "8", "Empleados activos"], [ClipboardCheck, "6", "Presentes hoy"], [Shirt, "2", "Solicitudes"], [PackageX, "3", "Prendas bajo mínimo"]] as const).map(([Icono, valor, texto]) => (
-            <div key={texto} className="rounded-2xl border border-white/10 bg-white/[0.03] p-3 md:p-4">
-              <Icono size={16} className="text-emerald-400" />
-              <p className="mt-3 text-2xl font-semibold tracking-tight tabular-nums md:text-3xl">{valor}</p>
-              <p className="text-xs text-neutral-400">{texto}</p>
-            </div>
-          ))}
-        </div>
-        <div className="mt-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3 md:p-4">
-          <p className="font-mono text-[0.65rem] tracking-[0.2em] text-emerald-400 uppercase">Últimas checadas</p>
-          <ul className="mt-2 divide-y divide-white/10 text-xs md:text-sm">
-            {MUESTRA.map(([nombre, tipo, hora]) => (
-              <li key={nombre + hora} className="flex items-center justify-between gap-2 py-2">
-                <span className="truncate">{nombre}</span>
-                <span className="flex shrink-0 items-center gap-2">
-                  <span className={`rounded-full px-2 py-0.5 text-[0.65rem] font-medium ${tipo === "Entrada" ? "bg-emerald-400/10 text-emerald-400" : "bg-sky-400/10 text-sky-300"}`}>{tipo}</span>
-                  <span className="text-neutral-400 tabular-nums">{hora}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
-    </div>
+    </>
   );
 }
 
@@ -328,7 +337,27 @@ export function Landing() {
                   Empieza con el checador y suma módulos hasta tener un ERP a la medida de tu operación.
                 </p>
               </div>
-              <PanelMuestra />
+              <figure>
+                <Captura archivo="panel-asistencia" alt="Panel del administrador: quién llegó, quién falta y los retardos del día." ancho={2560} alto={1600}
+                  sizes="(min-width: 1024px) 36rem, 100vw" className="shadow-2xl shadow-emerald-400/5" />
+                <figcaption className="mt-3 text-sm text-neutral-400">Asistencia del día: quién llegó y quién falta. Datos de prueba.</figcaption>
+              </figure>
+            </div>
+            <div className="mt-16 grid items-start gap-12 lg:grid-cols-2">
+              {PANTALLAS.map(({ nombre, detalle, ancho, alto, columnas, sizes, capturas }) => (
+                <div key={nombre} className="lg:last:col-span-2">
+                  <h3 className="text-xl font-semibold tracking-tight">{nombre}</h3>
+                  <p className="mt-1 text-sm text-neutral-400">{detalle}</p>
+                  <div className={`mt-5 grid gap-3 md:gap-4 ${columnas}`}>
+                    {capturas.map(([archivo, titulo, alt]) => (
+                      <figure key={archivo}>
+                        <Captura archivo={archivo} alt={alt} ancho={ancho} alto={alto} sizes={sizes} />
+                        <figcaption className="mt-3 text-xs text-neutral-400 md:text-sm">{titulo}</figcaption>
+                      </figure>
+                    ))}
+                  </div>
+                </div>
+              ))}
             </div>
           </Seccion>
 

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { Etiqueta, Tarjeta, Titulo, Vacio } from "@/components/ui";
 import { FormEmpleado } from "./form-empleado";
@@ -54,7 +55,7 @@ export default async function EmpleadosPage({ searchParams }: { searchParams: Pr
                   <tr key={e.id_empleado}>
                     <td className="px-4 py-2 tabular-nums text-neutral-400">{e.id_empleado}</td>
                     <td className="px-4 py-2 font-medium">
-                      {e.nombre} {e.estatus === "baja" && <Etiqueta color="rojo">Baja</Etiqueta>}
+                      <Link href={`/admin/empleados/${encodeURIComponent(e.id_empleado)}`} className="hover:underline">{e.nombre}</Link> {e.estatus === "baja" && <Etiqueta color="rojo">Baja</Etiqueta>}
                     </td>
                     <td className="px-4 py-2 text-neutral-400">{[e.puesto, e.servicio].filter(Boolean).join(" · ") || "—"}</td>
                     <td className="px-4 py-2 text-neutral-400">

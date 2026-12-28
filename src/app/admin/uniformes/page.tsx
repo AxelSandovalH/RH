@@ -77,7 +77,7 @@ export default async function UniformesPage({ searchParams }: { searchParams: Pr
           <h2 className="text-sm font-semibold text-neutral-200">Solicitudes</h2>
           <div className="flex gap-1 text-xs">
             {[["abiertas", "Por atender"], ["todas", "Todas"]].map(([v, t]) => (
-              <a key={v} href={`?ver=${v}`} className={`rounded-full px-3 py-1 ${ver === v ? "bg-white/[0.06] text-neutral-950" : "bg-white/[0.06]"}`}>{t}</a>
+              <a key={v} href={`?ver=${v}`} className={`rounded-full px-3 py-1 ${ver === v ? "bg-neutral-100 text-neutral-950" : "bg-white/[0.06]"}`}>{t}</a>
             ))}
           </div>
         </div>

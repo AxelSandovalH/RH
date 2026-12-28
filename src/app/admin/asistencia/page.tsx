@@ -1,5 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
-import { Etiqueta, Tarjeta, Titulo, Vacio, TZ, fmtFecha, fmtHora } from "@/components/ui";
+import Link from "next/link";
+import { Cifra, Etiqueta, Tarjeta, Titulo, Vacio, fmtFecha, fmtHora } from "@/components/ui";
+import { ESTADOS, esFecha, fmtProgramada, hoy as fechaHoy, type DiaAsistencia } from "@/lib/asistencia";
 
 const MOTIVOS: Record<string, string> = {
   NO_RECONOCIDO: "Rostro no reconocido",
@@ -25,13 +27,14 @@ export default async function AsistenciaPage({ searchParams }: { searchParams: P
   const { dia: diaParam } = await searchParams;
   const supabase = await createClient();
 
-  const hoy = new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
-  const dia = /^\d{4}-\d{2}-\d{2}$/.test(diaParam ?? "") ? diaParam! : hoy;
+  const hoy = fechaHoy();
+  const dia = esFecha(diaParam) && diaParam <= hoy ? diaParam : hoy;
   // Rango del día en hora del centro de México (UTC-6, sin horario de verano)
   const desde = new Date(`${dia}T00:00:00-06:00`).toISOString();
   const hasta = new Date(new Date(desde).getTime() + 86_400_000).toISOString();
 
-  const [checadasRes, rechazosRes, ubicacionesRes, dispositivosRes] = await Promise.all([
+  const [diaRes, checadasRes, rechazosRes, ubicacionesRes, dispositivosRes] = await Promise.all([
+    supabase.rpc("asistencia_dias", { p_desde: dia, p_hasta: dia }),
     supabase
       .from("checadas")
       .select("id, tipo, fecha, foto_path, similitud, distancia_m, empleados(id_empleado, nombre), ubicaciones(nombre)")
@@ -60,84 +63,88 @@ export default async function AsistenciaPage({ searchParams }: { searchParams: P
     data?.forEach((d) => d.path && d.signedUrl && urls.set(d.path, d.signedUrl));
   }
 
-  // Resumen por persona: primera entrada y última salida del día
-  const porPersona = new Map<string, { nombre: string; entrada?: string; salida?: string; ubicacion?: string }>();
-  for (const c of checadas) {
-    if (!c.empleados) continue;
-    const p = porPersona.get(c.empleados.id_empleado) ?? { nombre: c.empleados.nombre, ubicacion: c.ubicaciones?.nombre };
-    if (c.tipo === "entrada" && !p.entrada) p.entrada = c.fecha;
-    if (c.tipo === "salida") p.salida = c.fecha;
-    porPersona.set(c.empleados.id_empleado, p);
-  }
+  const personas = (diaRes.data ?? []) as DiaAsistencia[];
+  const llegaron = personas.filter((p) => p.entrada);
+  const faltantes = personas.filter((p) => !p.entrada && p.estado !== "descanso");
+  const cuenta = (estado: DiaAsistencia["estado"]) => personas.filter((p) => p.estado === estado).length;
 
   return (
     <>
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <Titulo descripcion="Checadas desde los celulares checadores">Asistencia</Titulo>
-        <form className="flex gap-2">
+        <Titulo descripcion="Quién llegó, quién falta y sus checadas">Asistencia</Titulo>
+        <form className="mb-6 flex gap-2">
           <input type="date" name="dia" defaultValue={dia} max={hoy} className="rounded-lg border border-white/15 bg-white/[0.03] px-3 py-2 text-sm" />
           <button className="rounded-lg border border-white/15 bg-white/[0.03] px-4 py-2 text-sm">Ver</button>
         </form>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Tarjeta titulo={`Asistencia del día (${porPersona.size})`} className="lg:col-span-2">
-          {porPersona.size ? (
-            <table className="w-full text-sm">
-              <thead className="text-left text-neutral-400">
-                <tr>
-                  <th className="py-1 font-medium">Persona</th>
-                  <th className="py-1 font-medium">Entrada</th>
-                  <th className="py-1 font-medium">Salida</th>
-                  <th className="py-1 font-medium">Ubicación</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/10">
-                {[...porPersona.values()].map((p) => (
-                  <tr key={p.nombre}>
-                    <td className="py-2 font-medium">{p.nombre}</td>
-                    <td className="py-2 tabular-nums">{p.entrada ? fmtHora(p.entrada) : "—"}</td>
-                    <td className="py-2 tabular-nums">{p.salida ? fmtHora(p.salida) : <Etiqueta color="verde">En turno</Etiqueta>}</td>
-                    <td className="py-2 text-neutral-400">{p.ubicacion ?? "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : (
-            <Vacio>Sin checadas este día</Vacio>
-          )}
-        </Tarjeta>
+      {diaRes.error ? (
+        <Tarjeta><Vacio>No se pudo cargar la asistencia del día. Recarga la página.</Vacio></Tarjeta>
+      ) : (
+        <>
+          <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Cifra valor={llegaron.length} texto="Llegaron" color="text-emerald-400" />
+            <Cifra valor={cuenta("retardo")} texto="Con retardo" color="text-amber-300" />
+            <Cifra valor={faltantes.length} texto="Faltantes" color="text-red-400" />
+            <Cifra valor={cuenta("descanso")} texto="En descanso" />
+          </div>
 
-        <Tarjeta titulo="Checadores">
-          {ubicacionesRes.data?.length ? (
-            <ul className="space-y-3 text-sm">
-              {ubicacionesRes.data.map((u) => {
-                const celulares = (dispositivosRes.data ?? []).filter(
-                  (d) => (d.ubicaciones as unknown as { nombre: string } | null)?.nombre === u.nombre,
-                );
-                return (
-                  <li key={u.id}>
-                    <p className="font-medium">
-                      {u.nombre} {!u.activo && <Etiqueta color="rojo">Inactiva</Etiqueta>}
-                    </p>
-                    <p className="text-xs text-neutral-400">
-                      Radio {u.radio_metros} m ·{" "}
-                      <a className="underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps?q=${u.lat},${u.lng}`}>
-                        ver mapa
-                      </a>
-                    </p>
-                    <p className="text-xs text-neutral-400">
-                      {celulares.length ? celulares.map((d) => d.nombre).join(", ") : "Sin celular checador"}
-                    </p>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <Vacio>Sin ubicaciones registradas</Vacio>
-          )}
-        </Tarjeta>
-      </div>
+          <div className="grid items-start gap-4 lg:grid-cols-3">
+            <Tarjeta titulo={`Llegaron (${llegaron.length})`} className="overflow-x-auto lg:col-span-2">
+              {llegaron.length ? (
+                <table className="w-full text-sm">
+                  <thead className="text-left text-neutral-400">
+                    <tr>
+                      <th className="py-1 pr-3 font-medium">Persona</th>
+                      <th className="py-1 pr-3 font-medium">Entrada</th>
+                      <th className="py-1 pr-3 font-medium">Salida</th>
+                      <th className="py-1 pr-3 font-medium">Ubicación</th>
+                      <th className="py-1 font-medium">Estado</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/10">
+                    {llegaron.map((p) => (
+                      <tr key={p.id_empleado}>
+                        <td className="py-2 pr-3 font-medium"><Persona p={p} /></td>
+                        <td className="py-2 pr-3 whitespace-nowrap tabular-nums">{fmtHora(p.entrada!)}</td>
+                        <td className="py-2 pr-3 whitespace-nowrap tabular-nums">
+                          {p.salida ? fmtHora(p.salida) : dia === hoy ? <Etiqueta color="verde">En turno</Etiqueta> : <span className="text-neutral-500">Sin salida</span>}
+                        </td>
+                        <td className="py-2 pr-3 text-neutral-400">{p.ubicacion ?? "—"}</td>
+                        <td className="py-2 whitespace-nowrap">
+                          <Etiqueta color={ESTADOS[p.estado].color}>{ESTADOS[p.estado].texto}{p.retardo > 0 && ` · ${p.retardo} min`}</Etiqueta>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                <Vacio>Nadie ha checado este día</Vacio>
+              )}
+            </Tarjeta>
+
+            <Tarjeta titulo={`Faltantes (${faltantes.length})`}>
+              {faltantes.length ? (
+                <ul className="divide-y divide-white/10 text-sm">
+                  {faltantes.map((p) => (
+                    <li key={p.id_empleado} className="flex items-center justify-between gap-3 py-2">
+                      <div className="min-w-0">
+                        <p className="truncate font-medium"><Persona p={p} /></p>
+                        <p className="truncate text-xs text-neutral-400">
+                          {p.hora_entrada ? `Entra ${fmtProgramada(p.hora_entrada)}` : "Sin horario asignado"}
+                        </p>
+                      </div>
+                      <Etiqueta color={ESTADOS[p.estado].color}>{ESTADOS[p.estado].texto}</Etiqueta>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <Vacio>No falta nadie</Vacio>
+              )}
+            </Tarjeta>
+          </div>
+        </>
+      )}
 
       <Tarjeta titulo={`Registro de checadas (${checadas.length})`} className="mt-4">
         {checadas.length ? (
@@ -195,6 +202,40 @@ export default async function AsistenciaPage({ searchParams }: { searchParams: P
           <Vacio>Sin rechazos</Vacio>
         )}
       </Tarjeta>
+
+      <Tarjeta titulo="Checadores" className="mt-4">
+        {ubicacionesRes.data?.length ? (
+          <ul className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+            {ubicacionesRes.data.map((u) => {
+              const celulares = (dispositivosRes.data ?? []).filter(
+                (d) => (d.ubicaciones as unknown as { nombre: string } | null)?.nombre === u.nombre,
+              );
+              return (
+                <li key={u.id}>
+                  <p className="font-medium">
+                    {u.nombre} {!u.activo && <Etiqueta color="rojo">Inactiva</Etiqueta>}
+                  </p>
+                  <p className="text-xs text-neutral-400">
+                    Radio {u.radio_metros} m ·{" "}
+                    <a className="underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps?q=${u.lat},${u.lng}`}>
+                      ver mapa
+                    </a>
+                  </p>
+                  <p className="text-xs text-neutral-400">
+                    {celulares.length ? celulares.map((d) => d.nombre).join(", ") : "Sin celular checador"}
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <Vacio>Sin ubicaciones registradas</Vacio>
+        )}
+      </Tarjeta>
     </>
   );
+}
+
+function Persona({ p }: { p: DiaAsistencia }) {
+  return <Link href={`/admin/empleados/${encodeURIComponent(p.id_empleado)}`} className="hover:underline">{p.nombre}</Link>;
 }

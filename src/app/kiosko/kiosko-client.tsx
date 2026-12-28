@@ -268,10 +268,10 @@ export function KioskoClient() {
     : conHuella ? "Pon tu dedo en el lector" : "Mira a la cámara para checar";
 
   return (
-    <main className="fixed inset-0 flex flex-col bg-neutral-950 text-white">
+    <main className="fixed inset-0 flex flex-col bg-[#070707] font-sans text-white">
       {(estado.fase === "esperando" || estado.fase === "resultado") && (
         <ScreensaverReloj
-          marca="Xayac"
+          logo="/brand/xayac-logo-horizontal-blanco.svg"
           leyenda={instruccion}
           zonaHoraria="America/Mexico_City"
           videoUrl={VIDEO_SALVAPANTALLAS}
@@ -283,7 +283,7 @@ export function KioskoClient() {
       <header className="flex items-baseline justify-between px-5 pt-5">
         <div>
           <p className="text-4xl font-semibold tabular-nums">{hora}</p>
-          <p className="text-sm capitalize text-neutral-400">{fecha}</p>
+          <p className="text-sm text-neutral-400 first-letter:uppercase">{fecha}</p>
         </div>
         <div className="flex flex-col items-end gap-2">
           {disp && <p className="text-right text-sm text-neutral-400">{disp.ubicacion}</p>}

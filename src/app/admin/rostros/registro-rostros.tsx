@@ -121,7 +121,7 @@ export function RegistroRostros() {
         <button
           onClick={capturar}
           disabled={!listo || !elegido || ocupado}
-          className="rounded-lg bg-white/[0.06] px-4 py-3 font-semibold text-neutral-950 disabled:opacity-50"
+          className="rounded-lg bg-neutral-100 px-4 py-3 font-semibold text-neutral-950 disabled:opacity-50"
         >
           {!listo ? "Cargando cámara…" : ocupado ? "Guardando…" : elegido ? `Capturar rostro de ${elegido.nombre}` : "Elige un empleado"}
         </button>

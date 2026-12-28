@@ -102,7 +102,7 @@ export function ScreensaverReloj({
 
   if (videoUrl && !videoFallo) {
     return (
-      <div className="fixed inset-0 z-[9999] cursor-none select-none overflow-hidden bg-black text-white">
+      <div className="fixed inset-0 z-[9999] cursor-none font-sans select-none overflow-hidden bg-black text-white">
         <video
           ref={videoRef}
           src={videoUrl}
@@ -120,7 +120,7 @@ export function ScreensaverReloj({
           className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ${videoListo ? "opacity-100" : "opacity-0"}`}
         />
         {!videoListo && (
-          <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950">
+          <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-[#070707] via-[#0b0f0d] to-[#04130c]">
             <Reloj zonaHoraria={zonaHoraria} locale={locale} className="text-[6rem] font-extralight leading-none tracking-tight tabular-nums" />
           </div>
         )}
@@ -128,10 +128,10 @@ export function ScreensaverReloj({
         {(marca || logo) && (
           <div className="absolute inset-x-0 top-0 flex items-center gap-4 bg-gradient-to-b from-black/70 to-transparent px-8 py-5">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            {logo && <img src={logo} alt="" className="h-14 w-14 opacity-90" />}
+            {logo && <img src={logo} alt="" className="h-8 w-auto opacity-90" />}
             <div>
               {marca && <p className="text-xl font-semibold uppercase tracking-[0.3em] text-white/90 drop-shadow">{marca}</p>}
-              <p className="text-sm capitalize text-white/50">{fecha}</p>
+              <p className="text-sm text-white/50 first-letter:uppercase">{fecha}</p>
             </div>
           </div>
         )}
@@ -145,17 +145,17 @@ export function ScreensaverReloj({
   }
 
   return (
-    <div className="fixed inset-0 z-[9999] flex cursor-none select-none flex-col items-center justify-center overflow-hidden bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 text-white">
+    <div className="fixed inset-0 z-[9999] flex cursor-none font-sans select-none flex-col items-center justify-center overflow-hidden bg-gradient-to-br from-[#070707] via-[#0b0f0d] to-[#04130c] text-white">
       <div
         className="absolute inset-0 opacity-[0.06]"
-        style={{ backgroundImage: "radial-gradient(circle at 30% 20%, #60a5fa 0, transparent 45%), radial-gradient(circle at 75% 80%, #818cf8 0, transparent 45%)" }}
+        style={{ backgroundImage: "radial-gradient(circle at 30% 20%, #34d399 0, transparent 45%), radial-gradient(circle at 75% 80%, #d7183a 0, transparent 45%)" }}
       />
       {marca && <p className="mb-8 text-xl font-semibold uppercase tracking-[0.3em] text-white/40">{marca}</p>}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      {logo && <img src={logo} alt="" className="mb-8 h-14 w-14 animate-pulse opacity-40" />}
+      {logo && <img src={logo} alt="" className="mb-10 h-10 w-auto opacity-90" />}
       <Reloj zonaHoraria={zonaHoraria} locale={locale} className="text-[7rem] font-extralight leading-none tracking-tight tabular-nums" />
-      <p className="mt-4 text-xl capitalize tracking-wide text-white/40">{fecha}</p>
-      {leyenda && <p className="mt-12 px-6 text-center text-sm uppercase tracking-[0.3em] text-white/25">{leyenda}</p>}
+      <p className="mt-4 text-xl tracking-wide first-letter:uppercase text-white/60">{fecha}</p>
+      {leyenda && <p className="mt-12 px-6 text-center text-sm uppercase tracking-[0.3em] text-white/50">{leyenda}</p>}
     </div>
   );
 }

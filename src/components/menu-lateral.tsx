@@ -3,11 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { Blocks, ClipboardCheck, Fingerprint, Home, Lock, Menu, ScanFace, Shirt, Users, X } from "lucide-react";
+import { Blocks, ChartColumn, ClipboardCheck, Clock, Fingerprint, Home, Lock, Menu, ScanFace, Shirt, Users, X } from "lucide-react";
 
 const MODULOS: { href: string; label: string; icon: typeof Home; modulo?: string }[] = [
   { href: "/admin", label: "Inicio", icon: Home },
   { href: "/admin/asistencia", label: "Asistencia", icon: ClipboardCheck },
+  { href: "/admin/horarios", label: "Horarios y retardos", icon: Clock },
+  { href: "/admin/reportes", label: "Reportes", icon: ChartColumn },
   { href: "/admin/uniformes", label: "Uniformes y EPP", icon: Shirt, modulo: "uniformes" },
   { href: "/admin/empleados", label: "Empleados", icon: Users },
   { href: "/admin/rostros", label: "Registrar rostros", icon: ScanFace },

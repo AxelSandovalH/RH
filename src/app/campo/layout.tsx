@@ -1,9 +1,11 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { requirePerfil } from "@/lib/auth";
 import { BotonSalir } from "@/components/boton-salir";
 
 async function Protegido({ children }: { children: React.ReactNode }) {
   const perfil = await requirePerfil();
+  if (perfil.rol === "empleado") redirect("/checar");
   return (
     <>
       <p className="mb-4 text-sm text-neutral-400">{perfil.nombre}</p>

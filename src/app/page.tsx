@@ -32,5 +32,6 @@ export default async function Home() {
     .from("perfiles").select("rol, activo").eq("id", data.claims.sub).single();
 
   if (!perfil?.activo) redirect("/pendiente");
+  if (perfil.rol === "empleado") redirect("/checar");
   redirect(perfil.rol === "rh" || perfil.rol === "admin" ? "/admin" : "/campo");
 }

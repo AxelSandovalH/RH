@@ -46,3 +46,14 @@ export async function cambiarEstatus(form: FormData) {
   await supabase.from("empleados").update({ estatus, updated_at: new Date().toISOString() }).eq("id_empleado", id);
   revalidatePath("/admin/empleados");
 }
+
+/** Liga la cuenta con la que la persona checa desde su celular; vacío la desliga. */
+export async function vincularCuenta(_prev: ResultadoAccion, form: FormData): Promise<ResultadoAccion> {
+  await requireRH();
+  const correo = texto(form, "correo");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("vincular_cuenta", { p_empleado: String(form.get("id_empleado")), p_correo: correo });
+  if (error) return { ok: false, mensaje: error.code === "P0001" ? error.message : "No se pudo guardar. Intenta de nuevo." };
+  revalidatePath("/admin/empleados", "layout");
+  return { ok: true, mensaje: correo ? "Cuenta ligada: ya puede checar desde su celular" : "Cuenta desligada" };
+}
